@@ -72,6 +72,7 @@ function listPage(c) {
     <nav class="rail" aria-label="Chapters"><h2>Chapters</h2><ol>${chapters.map((x) => { const d = x.problems.filter((p) => solved(p.id)).length; return x.problems.length ? `<li><a href="#chapter-${x.n}" ${x === c ? 'aria-current="page"' : ""}><span>${x.n}</span><b>${esc(x.title)}</b><small>${d}/${x.problems.length}</small></a></li>` : `<li class="shut"><div><span>${x.n}</span><b>${esc(x.title)}</b></div></li>`; }).join("")}</ol>${chapters.some((x) => !x.problems.length) ? '<p class="fine">The gray chapters aren\'t open yet.</p>' : ""}</nav>
     <main><h2 class="ct">Chapter ${c.n}: ${esc(c.title)}</h2><p class="about">${esc(c.about || "")}</p>
       <p class="tally"><b>Predicted score: ${chapterBest(c)} of ${c.problems.length * FULL}</b>${dueText(c.n) ? `<span>${dueText(c.n)}</span>` : ""}</p>
+      <details class="how"><summary>How it's graded</summary>${howGraded()}</details>
       <ol class="problems">${rows}</ol>
       <p class="fine">${left ? "" : "You've solved every problem in this chapter. "}${Account.note("Your code and submissions are")}</p></main>
   </div>`;
@@ -85,6 +86,18 @@ const dates = (n) => { const r = Account.grades && Account.grades.rules, d = r &
 function dueText(n) {
   const d = dates(n), now = Date.now(); if (!d) return "";
   return now < d.cut ? `Due ${day(d.due)}` : now < d.end ? `Was due ${day(d.due)}. Late work counts until ${day(d.end - 864e5 / 2)}, for at most ${Math.round(d.cap * 100)}%.` : `Was due ${day(d.due)}`;
+}
+function howGraded() {
+  const r = Account.grades && Account.grades.rules;
+  return `<p>Every problem is worth ${FULL} points, and your best submission counts.</p>
+    <ul class="scale"><li><b>${FULL}</b> correct, and as fast as the problem's goal</li><li><b>10</b> correct, but slower than the goal</li><li><b>0</b> wrong</li></ul>
+    <p>The predicted score comes from the tests on this site. For your grade, your code runs again with additional tests, so the two can differ. Only work submitted while you are signed in is graded.</p>
+    ${r ? `<p>Work counts as on time until ${r.morning || 6} AM the morning after the due date. For ${plural(r.lateDays || 3, "day")} after that you can still submit, and then at most ${Math.round(r.cap * 100)}% counts.</p>` : ""}`;
+}
+// Only the instructor's grades come with a report about the last grading run.
+function reportNote(r) {
+  const at = new Date(r.at), old = Date.now() - at > 26 * 36e5;
+  return `<div class="report ${r.failed || old || r.look.length ? "warn" : ""}"><b>${r.failed ? "The last grading run failed" : old ? "Grading hasn't run in more than a day" : "Grading is running"}</b><p>Last run: ${at.toLocaleString()}.${r.failed ? " " + esc(r.failed) : ` ${r.changed ? `Grades changed for ${plural(r.changed, "student")}.` : "No grades changed."}`}</p>${r.look.length ? `<p>These need a look:</p><ul>${r.look.map((l) => `<li>${esc(l)}</li>`).join("")}</ul>` : ""}</div>`;
 }
 function gradesPage() {
   document.title = `Grades · ${NAME}`;
@@ -104,11 +117,12 @@ function gradesPage() {
   <header class="cover small"><div class="coverin"><div><h1>${NAME}</h1></div>${Account.button() ? `<div class="end">${Account.button()}</div>` : ""}</div></header>
   ${pages("grades")}
   <main class="gradebook"><h2 class="ct">Your grades</h2>
+    ${book && book.report ? reportNote(book.report) : ""}
     ${!Account.signedIn ? `<p class="about">${Account.enabled ? "Sign in to see your grades. The predicted scores below come from the work in this browser." : "The predicted scores below come from the work in this browser."}</p>` : mean === null ? '<p class="about">Nothing has been graded yet. Grades show up here the morning after an assignment is due.</p>'
     : `<div class="sum"><p class="big">${mean}<small> / 100</small></p><p>Your average over ${plural(got.length, "graded assignment")}${drop && got.length > drop ? `, without your ${drop === 1 ? "lowest one" : `lowest ${drop}`}` : ""}.${drop && got.length <= drop ? ` Your lowest ${drop} grades will be dropped once there are more than ${drop}.` : ""}</p></div>`}
     <div class="heads" aria-hidden="true"><span>Predicted</span><span>Grade</span></div>
     <ol class="book">${rows.map((r) => r.html).join("")}</ol>
-    <p class="fine">Each problem is worth ${FULL} points: 10 for a correct solution, and 10 more if it is as fast as the goal. Your best submission counts. The predicted score comes from the tests on this site. For your grade, your code runs again with additional tests, so the two can differ.</p>
+    <section class="how"><h2>How it's graded</h2>${howGraded()}</section>
   </main>`;
 }
 
