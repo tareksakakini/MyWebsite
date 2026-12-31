@@ -1,5 +1,42 @@
 import Link from 'next/link';
 
+const toolGroups = [
+  {
+    name: 'Data Structures',
+    tools: [
+      {
+        title: 'Textbook',
+        description: 'Read an interactive textbook with running Java code in every chapter.',
+        href: '/textbook/index.html',
+        action: 'Open textbook',
+      },
+      {
+        title: 'DS Gym',
+        description: 'Practice data structures in Java, one checked step at a time.',
+        href: '/ds-gym/index.html',
+        action: 'Open DS Gym',
+      },
+      {
+        title: 'DS Arena',
+        description: 'Solve data structures problems and test how your solution scales.',
+        href: '/ds-arena/index.html',
+        action: 'Open DS Arena',
+      },
+    ],
+  },
+  {
+    name: 'Other Tools',
+    tools: [
+      {
+        title: 'Number Bases',
+        description: 'Explore binary, octal, hex, and more — see how positional notation works.',
+        href: '/teaching/tools/number-bases',
+        action: 'Open tool',
+      },
+    ],
+  },
+];
+
 export default function Teaching() {
   const upcomingCourses = [
     {
@@ -41,6 +78,40 @@ export default function Teaching() {
         </p>
       </div>
 
+      {/* Teaching Tools */}
+      <div className="mb-16">
+        <h2 className="text-2xl font-semibold text-gray-900 mb-4">Teaching Tools</h2>
+        <p className="text-gray-600 mb-6">
+          Interactive web apps to help students explore and practice core concepts.
+        </p>
+        <div className="space-y-6">
+          {toolGroups.map((group) => (
+            <section key={group.name} className="bg-gray-50 border border-gray-200 rounded-lg p-6">
+              <h3 className="text-xl font-semibold text-gray-900 mb-4">{group.name}</h3>
+              <div className={`grid grid-cols-1 gap-4 ${group.tools.length > 1 ? 'md:grid-cols-3' : ''}`}>
+                {group.tools.map((tool) => (
+                  <a
+                    key={tool.href}
+                    href={tool.href}
+                    className="group flex flex-col bg-white border border-gray-200 rounded-lg p-5 hover:shadow-md hover:border-gray-400 transition-all duration-200"
+                  >
+                    <h4 className="text-lg font-semibold text-gray-900 mb-1 group-hover:text-gray-700">{tool.title}</h4>
+                    <p className="text-sm text-gray-600">{tool.description}</p>
+                    <span className="mt-auto pt-3 text-sm text-gray-500 group-hover:text-gray-700 transition-colors">
+                      {tool.action} →
+                    </span>
+                  </a>
+                ))}
+              </div>
+            </section>
+          ))}
+        </div>
+        <div className="mt-4">
+          <Link href="/teaching/tools" className="text-sm text-gray-500 hover:text-gray-900 transition-colors">
+            View all tools →
+          </Link>
+        </div>
+      </div>
 
       {/* Upcoming Courses */}
       <div className="mb-16">
@@ -77,61 +148,6 @@ export default function Teaching() {
               </div>
             </div>
           ))}
-        </div>
-      </div>
-
-      {/* Teaching Tools */}
-      <div className="mb-16">
-        <h2 className="text-2xl font-semibold text-gray-900 mb-4">Teaching Tools</h2>
-        <p className="text-gray-600 mb-6">
-          Interactive web apps to help students explore and practice core concepts.
-        </p>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <a
-            href="/textbook/index.html"
-            className="group bg-white border border-gray-200 rounded-lg p-5 hover:shadow-md hover:border-gray-400 transition-all duration-200"
-          >
-            <h3 className="text-lg font-semibold text-gray-900 mb-1 group-hover:text-gray-700">Data Structures Textbook</h3>
-            <p className="text-sm text-gray-600">Read an interactive textbook with running Java code in every chapter.</p>
-            <span className="inline-block mt-3 text-sm text-gray-500 group-hover:text-gray-700 transition-colors">
-              Open textbook →
-            </span>
-          </a>
-          <a
-            href="/ds-gym/index.html"
-            className="group bg-white border border-gray-200 rounded-lg p-5 hover:shadow-md hover:border-gray-400 transition-all duration-200"
-          >
-            <h3 className="text-lg font-semibold text-gray-900 mb-1 group-hover:text-gray-700">DS Gym</h3>
-            <p className="text-sm text-gray-600">Practice data structures in Java, one checked step at a time.</p>
-            <span className="inline-block mt-3 text-sm text-gray-500 group-hover:text-gray-700 transition-colors">
-              Open DS Gym →
-            </span>
-          </a>
-          <a
-            href="/ds-arena/index.html"
-            className="group bg-white border border-gray-200 rounded-lg p-5 hover:shadow-md hover:border-gray-400 transition-all duration-200"
-          >
-            <h3 className="text-lg font-semibold text-gray-900 mb-1 group-hover:text-gray-700">DS Arena</h3>
-            <p className="text-sm text-gray-600">Solve data structures problems and test how your solution scales.</p>
-            <span className="inline-block mt-3 text-sm text-gray-500 group-hover:text-gray-700 transition-colors">
-              Open DS Arena →
-            </span>
-          </a>
-          <Link
-            href="/teaching/tools/number-bases"
-            className="group bg-white border border-gray-200 rounded-lg p-5 hover:shadow-md hover:border-gray-400 transition-all duration-200"
-          >
-            <h3 className="text-lg font-semibold text-gray-900 mb-1 group-hover:text-gray-700">Number Bases</h3>
-            <p className="text-sm text-gray-600">Explore binary, octal, hex, and more — see how positional notation works.</p>
-            <span className="inline-block mt-3 text-sm text-gray-500 group-hover:text-gray-700 transition-colors">
-              Open tool →
-            </span>
-          </Link>
-        </div>
-        <div className="mt-4">
-          <Link href="/teaching/tools" className="text-sm text-gray-500 hover:text-gray-900 transition-colors">
-            View all tools →
-          </Link>
         </div>
       </div>
 
