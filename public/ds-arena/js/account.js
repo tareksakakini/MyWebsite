@@ -64,7 +64,7 @@ const Account = (() => {
     put(S, r.id, v);
     return true;
   }
-  const adopt = (site, S, uid) => { S.owner = uid; S.at = 0; S.t = S.t || {}; S.d = {}; for (const id of ids(site, S)) { S.t[id] = S.t[id] || 1; S.d[id] = 1; } };
+  const adopt = (site, S, uid) => { S.owner = uid; S.at = 0; S.t = S.t || {}; S.d = {}; S.sent = {}; for (const id of ids(site, S)) { S.t[id] = S.t[id] || 1; S.d[id] = 1; } };
 
   async function syncState(site, S, uid, changed) {
     const got = await cloud.pull(uid, site, Math.max(0, (S.at || 0) - 10000)); // a little overlap, in case two computers saved at once
@@ -81,6 +81,17 @@ const Account = (() => {
       const was = {};
       for (const r of kept) { const v = get(S, r.id); if (take(S, r)) was[r.id] = v; }
       changed(was);
+    }
+    // DS Arena submissions that ran the tests are also turned in, one by one.
+    if (site !== "ds-arena") return;
+    const mine = Object.keys(S.subs || {}).flatMap((problem) => S.subs[problem].filter((s) => s.result.total && s.code.length <= 100000 && !(S.sent || {})[problem + "." + s.at]).map((s) => ({ problem, time: s.at, code: s.code })));
+    for (let i = 0; i < mine.length; i += 20) {
+      const some = mine.slice(i, i + 20), old = {};
+      await cloud.turnIn(user, some);
+      if (stopped || S.owner !== uid) return;
+      S.sent = S.sent || {};
+      for (const x of some) { S.sent[x.problem + "." + x.time] = 1; old["subs." + x.problem] = S.subs[x.problem]; }
+      changed(old);
     }
   }
 
@@ -102,16 +113,17 @@ const Account = (() => {
   // The site calls this before it writes its state: finds what changed since last time and dates it.
   function stamp() {
     if (!enabled || stopped) return;
-    let real = false;
+    let real = false, wait = WAIT;
     for (const id of new Set([...ids(site, S), ...Object.keys(snap)])) {
       const now = mark(id);
       if (now === snap[id]) continue;
       snap[id] = now;
       S.t = S.t || {}; S.d = S.d || {};
       S.t[id] = Math.max(Date.now(), (S.t[id] || 0) + 1); S.d[id] = 1;
+      if (id.startsWith("subs.")) wait = 500; // a submission goes out right away
       if (id !== "last.at") real = true; // the page you're on is saved along with the next real change
     }
-    if (real && user && S.owner === user.uid) { show("saving"); soon(WAIT); }
+    if (real && user && S.owner === user.uid) { show("saving"); soon(wait); }
   }
   function soon(ms) {
     if (!user || stopped || S.owner !== user.uid) return;
@@ -144,7 +156,7 @@ const Account = (() => {
       if (take(S, { id, t: (o.t || {})[id] || 1, v: pack(id, get(o, id)) })) old[id] = was;
       if (dirty) S.d[id] = 1;
     }
-    S.owner = o.owner; S.at = Math.min(S.at || 0, o.at || 0);
+    S.sent = { ...S.sent, ...o.sent }; S.owner = o.owner; S.at = Math.min(S.at || 0, o.at || 0);
     for (const id of Object.keys(old)) snap[id] = mark(id);
     if (Object.keys(old).length) applied(old);
     settle();
@@ -199,6 +211,8 @@ const Account = (() => {
   function show(s) { state = s; document.querySelectorAll("[data-account]").forEach((b) => { b.dataset.state = s; b.lastElementChild.textContent = LABEL[s]; b.title = user ? `Signed in as ${user.email}` : ""; }); const l = document.querySelector("#acct-live"); if (l) l.textContent = status(); }
   const button = () => (enabled ? `<button type="button" class="acct" data-account data-state="${state}"><i aria-hidden="true"></i><span>${LABEL[state]}</span></button>` : "");
   const note = (what) => (!enabled ? `${what} saved only in this browser.` : user && user.emailVerified ? `${what} saved to your account.` : `${what} saved only in this browser until you sign in.`);
+  // one line under a DS Arena submission
+  const turnedIn = (problem, s) => (!enabled || !s.result.total ? "" : !user || !user.emailVerified || S.owner !== user.uid ? "Not turned in yet. Sign in to turn it in." : (S.sent || {})[problem + "." + s.at] ? "Turned in." : "Turning it in…");
   const status = () => (state === "saved" ? "Everything is saved to your account." : state === "saving" ? "Saving your latest work…" : "Your latest work is saved in this browser, but not online yet. It will be sent when the connection is back.");
 
   const WRONG = {
@@ -294,6 +308,6 @@ const Account = (() => {
     if (!user) form(false); else next();
   }
 
-  return { attach, stamp, button, note, get stopped() { return stopped; }, _test: { merge, take, trim, pack } };
+  return { attach, stamp, button, note, turnedIn, get stopped() { return stopped; }, _test: { merge, take, trim, pack } };
 })();
 if (typeof module === "object") module.exports = Account;

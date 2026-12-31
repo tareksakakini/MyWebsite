@@ -298,7 +298,8 @@ function report(s, p, next) {
     if (r.verdict === "rule") return html + `<p>${esc(r.text)} Line ${r.line} uses <code>${esc(r.word)}</code>.</p>`;
     return html + `<pre class="err">${esc(r.text)}</pre>`;
   }
-  html += `<p class="score"><b>${r.passed}</b> of ${r.total} tests passed</p>
+  const sent = Account.turnedIn(p.id, s);
+  html += `<p class="score"><b>${r.passed}</b> of ${r.total} tests passed</p>${sent ? `<p class="fine sent">${sent}</p>` : ""}
     <div class="marks" role="img" aria-label="${r.passed} of ${r.total} tests passed">${r.marks.map((m, i) => `<i class="${m === "ok" ? "ok" : "no"}" title="Test ${i + 1}: ${m === "ok" ? "passed" : VERDICT[m]}"></i>`).join("")}</div>`;
   if (ok) html += `<p class="fine">The heaviest test took ${plural(r.most.steps, "step")}. All ${r.total} tests together ran in ${r.ms < 1 ? "under 1" : num(Math.round(r.ms))} ms on this computer.</p>`;
   if (r.first) html += `<section class="failed"><h3>First test that failed: test ${r.first.n}</h3><p class="fine">${esc(r.first.name)}</p>${detail(r.first, p)}</section>`;
