@@ -196,3 +196,27 @@ textarea[aria-invalid]{border-color:var(--bad)}
 @media(prefers-reduced-motion:no-preference){.marks i{animation:in .15s ease-out}@keyframes in{from{transform:scale(.4)}}}
 .fig .blocks rect{fill:var(--run);stroke:var(--accent);stroke-width:1.8}
 .statement .given pre,.given pre{overflow-x:auto}
+
+/* ---------- predicted scores and grades ---------- */
+.pages{border-bottom:1px solid var(--line)}.pages div{max-width:1240px;margin:auto;padding:0 clamp(16px,4vw,40px);display:flex;gap:8px}
+.pages a{padding:13px 10px 10px;border-bottom:3px solid transparent;color:var(--soft);text-decoration:none;font-weight:600}.pages a:hover{color:var(--ink)}.pages a[aria-current]{color:var(--ink);border-color:var(--accent)}
+.tally{margin-top:16px;display:flex;flex-wrap:wrap;gap:4px 18px}.tally span{color:var(--soft)}
+.status{font-variant-numeric:tabular-nums;font-weight:600}
+.points{margin-top:10px}
+.cover.small .coverin{padding-block:22px;grid-template-columns:minmax(0,1fr) auto}.cover.small h1{font-size:32px}
+.gradebook{max-width:880px;margin:auto;padding:clamp(24px,3vw,44px) clamp(16px,4vw,40px) 72px}.gradebook>.fine{margin-top:18px;max-width:46em}
+.sum{display:flex;align-items:center;gap:22px;margin-top:18px}.sum .big{font:800 52px/1 var(--ui);letter-spacing:-.03em;white-space:nowrap;margin:0}.sum .big small{font-size:18px;font-weight:600;color:var(--soft);letter-spacing:0}.sum p{margin:0;max-width:26em}
+.heads{display:flex;justify-content:flex-end;gap:12px;margin-top:26px;padding:0 12px 8px;color:var(--soft);font-size:14px;font-weight:600}.heads span{width:84px;text-align:right}
+.book{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}.book li{border-bottom:1px solid var(--line)}
+.book summary,.book .line{display:grid;grid-template-columns:28px minmax(0,1fr) 84px 84px;gap:12px;align-items:center;padding:13px 12px 13px 8px}
+.book summary{cursor:pointer;list-style:none}.book summary::-webkit-details-marker{display:none}.book summary:hover{background:var(--panel)}
+.book .n{color:var(--soft);text-align:center;font-variant-numeric:tabular-nums}.book summary{font-weight:400}.book .what b{display:block;font-weight:650;font-size:17px;line-height:1.35}.book small{font-size:14px;color:var(--soft)}
+.book summary .what b::after{content:"";display:inline-block;width:7px;height:7px;margin:0 0 3px 9px;border:solid var(--soft);border-width:0 2px 2px 0;transform:rotate(45deg)}.book details[open] .what b::after{transform:rotate(225deg);margin-bottom:-1px}
+.pre,.got{text-align:right;font-variant-numeric:tabular-nums}.pre{color:var(--soft)}.got{font-weight:800;font-size:19px}.got.none{font-weight:400;color:var(--soft)}
+.inside{padding:2px 12px 16px 48px}.inside ul{list-style:none;margin:0;padding:0}.inside .fine{margin-top:8px}
+.inside li{display:grid;grid-template-columns:minmax(0,13em) 52px minmax(0,1fr);gap:12px;border:0;padding:5px 0;font-size:15px}.inside li b{font-variant-numeric:tabular-nums}.inside li span{color:var(--soft)}
+@media(max-width:560px){
+  .problems a{grid-template-columns:28px minmax(0,1fr) auto auto}.problems .status{display:block}
+  .book summary,.book .line{grid-template-columns:20px minmax(0,1fr) 44px 48px;gap:8px;padding-inline:0}.heads{gap:8px;padding-inline:0}.heads span{width:auto}
+  .inside{padding-left:28px}.inside li{grid-template-columns:minmax(0,1fr) auto;gap:0 10px}.inside li span{grid-column:1/-1}.sum{align-items:flex-start;flex-direction:column;gap:8px}
+}

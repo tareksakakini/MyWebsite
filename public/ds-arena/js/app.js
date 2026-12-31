@@ -18,6 +18,14 @@ const S = { code: {}, cases: {}, subs: {}, ui: {} };
 try { Object.assign(S, JSON.parse(localStorage.getItem(KEY) || "{}")); } catch (e) { /* private window: nothing is remembered */ }
 const save = () => { if (Account.stopped) return; Account.stamp(); try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* full or blocked */ } };
 const subs = (id) => S.subs[id] || [];
+// what a submission is worth on this site's tests: 20, 10 if it's right but slower than the goal, or 0 (the grader's rules)
+function worth(p, r) {
+  if (!r.total || r.marks.some((m) => m !== "ok" && m !== "slow")) return 0;
+  const g = r.growth, good = r.marks.filter((m) => m === "ok").length;
+  if (good === r.total) return !g || !g.fit || ORDER.indexOf(g.fit) <= ORDER.indexOf(p.growth.fast) ? 20 : 10;
+  return good >= r.total * 0.4 || (g && g.rows.filter((x) => x.steps !== null).length >= 3) ? 10 : 0;
+}
+const FULL = 20, best = (id) => subs(id).reduce((t, s) => Math.max(t, s.result.points || 0), 0), chapterBest = (c) => c.problems.reduce((t, p) => t + best(p.id), 0);
 const solved = (id) => subs(id).some((s) => s.result.verdict === "ok");
 
 /* ---------------- the problems ---------------- */
@@ -32,6 +40,7 @@ function route() {
   arrived = null;
   const h = location.hash.slice(1), hit = all().find((x) => x.p.id === h), m = /^chapter-(\d+)$/.exec(h);
   if (hit) return problemPage(hit.p, hit.c);
+  if (h === "grades") return gradesPage();
   const c = m && chapters[m[1] - 1];
   return listPage(c && c.problems.length ? c : chapters.find((x) => x.problems.length));
 }
@@ -49,7 +58,7 @@ function listPage(c) {
     const tried = subs(p.id).length, ok = solved(p.id);
     return `<li><a href="#${p.id}"><span class="state ${ok ? "ok" : tried ? "tried" : ""}">${ok ? TICK : ""}</span>
       <span class="what"><b>${p.n}. ${esc(p.title)}</b><small>${esc(p.uses)}</small></span>
-      <span class="status">${ok ? "Solved" : tried ? plural(tried, "attempt") : ""}</span><span class="level ${p.level}">${LEVEL[p.level]}</span></a></li>`;
+      <span class="status">${tried ? `${best(p.id)}/${FULL}<span class="vh"> points predicted</span>` : ""}</span><span class="level ${p.level}">${LEVEL[p.level]}</span></a></li>`;
   }).join("");
   const left = c.problems.filter((p) => !solved(p.id)).length;
   app.innerHTML = `
@@ -58,12 +67,49 @@ function listPage(c) {
     <figure class="map"><div class="cells">${map}</div><div class="nums" aria-hidden="true">${chapters.map((x) => `<span>${x.n}</span>`).join("")}</div>
       <figcaption>${done} of ${open.length} problems solved</figcaption></figure>
   </div></header>
+  ${pages("problems")}
   <div class="shell">
     <nav class="rail" aria-label="Chapters"><h2>Chapters</h2><ol>${chapters.map((x) => { const d = x.problems.filter((p) => solved(p.id)).length; return x.problems.length ? `<li><a href="#chapter-${x.n}" ${x === c ? 'aria-current="page"' : ""}><span>${x.n}</span><b>${esc(x.title)}</b><small>${d}/${x.problems.length}</small></a></li>` : `<li class="shut"><div><span>${x.n}</span><b>${esc(x.title)}</b></div></li>`; }).join("")}</ol>${chapters.some((x) => !x.problems.length) ? '<p class="fine">The gray chapters aren\'t open yet.</p>' : ""}</nav>
     <main><h2 class="ct">Chapter ${c.n}: ${esc(c.title)}</h2><p class="about">${esc(c.about || "")}</p>
+      <p class="tally"><b>Predicted score: ${chapterBest(c)} of ${c.problems.length * FULL}</b>${dueText(c.n) ? `<span>${dueText(c.n)}</span>` : ""}</p>
       <ol class="problems">${rows}</ol>
       <p class="fine">${left ? "" : "You've solved every problem in this chapter. "}${Account.note("Your code and submissions are")}</p></main>
   </div>`;
+}
+
+/* ---------------- the grades ---------------- */
+const pages = (on) => `<nav class="pages" aria-label="Pages"><div><a href="#chapter-1" ${on === "problems" ? 'aria-current="page"' : ""}>Problems</a><a href="#grades" ${on === "grades" ? 'aria-current="page"' : ""}>Grades</a></div></nav>`;
+const day = (t) => new Date(t).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric", timeZone: Account.grades.rules.zone });
+// a chapter's dates: due, cut (on time until then) and end (late until then)
+const dates = (n) => { const r = Account.grades && Account.grades.rules, d = r && r.chapters[n]; return d ? { due: new Date(d.due), cut: new Date(d.cut), end: new Date(d.end), done: d.done, cap: r.cap } : null; };
+function dueText(n) {
+  const d = dates(n), now = Date.now(); if (!d) return "";
+  return now < d.cut ? `Due ${day(d.due)}` : now < d.end ? `Was due ${day(d.due)}. Late work counts until ${day(d.end - 864e5 / 2)}, for at most ${Math.round(d.cap * 100)}%.` : `Was due ${day(d.due)}`;
+}
+function gradesPage() {
+  document.title = `Grades · ${NAME}`;
+  document.body.className = "listing";
+  Account.loadGrades();
+  const book = Account.grades, mine = (book && book.chapters) || {}, drop = (book && book.rules && book.rules.drop) || 0;
+  const row = (c) => {
+    const d = dates(c.n), now = Date.now(), held = mine[c.n] && mine[c.n].held, g = held ? null : mine[c.n] || (d && d.done ? { total: 0, none: true, final: true } : null), tried = c.problems.some((p) => subs(p.id).length);
+    const state = held ? "Your instructor is checking this one" : g ? (g.none ? "Nothing was turned in" : (g.late ? "Graded, with late work" : "Graded") + (g.final || !d || g.total >= d.cap * 100 ? "" : `. Late work can still raise it until ${day(d.end - 864e5 / 2)}`)) : d ? (now < d.cut ? `Due ${day(d.due)}` : now < d.end && !tried ? dueText(c.n) : "Waiting to be graded") : "";
+    const inside = g && (g.parts || g.note) ? `<ul>${(g.parts || []).map(([points, why], i) => `<li><a href="#${c.problems[i].id}">${esc(c.problems[i].title)}</a><b>${+points}/${FULL}</b><span>${esc(why)}</span></li>`).join("")}</ul>${g.late ? `<p class="fine">Late work is included, so at most ${Math.round((d ? d.cap : 0.75) * 100)}% counts.</p>` : ""}${g.note ? `<p class="fine">${esc(g.note)}</p>` : ""}` : "";
+    const line = `<span class="n">${c.n}</span><span class="what"><b>${esc(c.title)}</b><small>${state}</small></span><span class="pre">${tried ? chapterBest(c) : "–"}</span><span class="got ${g ? "" : "none"}">${g ? +g.total : "–"}</span>`;
+    return { g, html: `<li>${inside ? `<details><summary>${line}</summary><div class="inside">${inside}</div></details>` : `<div class="line">${line}</div>`}</li>` };
+  };
+  const rows = chapters.filter((c) => c.problems.length).map(row), got = rows.filter((r) => r.g).map((r) => +r.g.total).sort((a, b) => a - b), kept = got.length > drop ? got.slice(drop) : got;
+  const mean = kept.length ? Math.round((kept.reduce((t, x) => t + x, 0) / kept.length) * 10) / 10 : null;
+  app.innerHTML = `
+  <header class="cover small"><div class="coverin"><div><h1>${NAME}</h1></div>${Account.button() ? `<div class="end">${Account.button()}</div>` : ""}</div></header>
+  ${pages("grades")}
+  <main class="gradebook"><h2 class="ct">Your grades</h2>
+    ${!Account.signedIn ? `<p class="about">${Account.enabled ? "Sign in to see your grades. The predicted scores below come from the work in this browser." : "The predicted scores below come from the work in this browser."}</p>` : mean === null ? '<p class="about">Nothing has been graded yet. Grades show up here the morning after an assignment is due.</p>'
+    : `<div class="sum"><p class="big">${mean}<small> / 100</small></p><p>Your average over ${plural(got.length, "graded assignment")}${drop && got.length > drop ? `, without your ${drop === 1 ? "lowest one" : `lowest ${drop}`}` : ""}.${drop && got.length <= drop ? ` Your lowest ${drop} grades will be dropped once there are more than ${drop}.` : ""}</p></div>`}
+    <div class="heads" aria-hidden="true"><span>Predicted</span><span>Grade</span></div>
+    <ol class="book">${rows.map((r) => r.html).join("")}</ol>
+    <p class="fine">Each problem is worth ${FULL} points: 10 for a correct solution, and 10 more if it is as fast as the goal. Your best submission counts. The predicted score comes from the tests on this site. For your grade, your code runs again with additional tests, so the two can differ.</p>
+  </main>`;
 }
 
 /* ---------------- one problem ---------------- */
@@ -211,7 +257,7 @@ function problemPage(p, c) {
       w.textContent = done < total ? `Test ${done} of ${total}` : "Measuring how the steps grow";
       live.insertAdjacentHTML("beforeend", `<i class="${status === "ok" ? "ok" : "no"}"></i>`);
     });
-    if (result.verdict !== "broken") { S.subs[p.id] = remember({ at: Date.now(), code, result }, subs(p.id)); save(); }
+    if (result.verdict !== "broken") { result.points = worth(p, result); S.subs[p.id] = remember({ at: Date.now(), code, result }, subs(p.id)); save(); }
     if (!work.isConnected) return;
     working(false);
     if (result.verdict === "broken") { box.innerHTML = `<h2 class="verdict no">${VERDICT.broken}</h2><p>The tests couldn't run, and this isn't your code's fault. Reload the page and submit again.</p><pre class="err">${esc(result.text)}</pre>`; return; }
@@ -252,12 +298,8 @@ function problemPage(p, c) {
   Runner.start();
   scrollTo(0, 0);
 }
-// the newest submissions, and always at least one accepted one if there ever was one
-function remember(now, before) {
-  const list = [now, ...before], kept = list.slice(0, KEEP), ok = (x) => x.result.verdict === "ok", won = list.slice(KEEP).find(ok);
-  if (won && !kept.some(ok)) kept[KEEP - 1] = won;
-  return kept;
-}
+// the newest submissions, and always the best one
+const remember = (now, before) => Account.trim([now, ...before], KEEP);
 const wideEnough = () => matchMedia("(min-width: 900px)").matches;
 const when = (t) => new Date(t).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 
@@ -299,7 +341,7 @@ function report(s, p, next) {
     return html + `<pre class="err">${esc(r.text)}</pre>`;
   }
   const sent = Account.turnedIn(p.id, s);
-  html += `<p class="score"><b>${r.passed}</b> of ${r.total} tests passed</p>${sent ? `<p class="fine sent">${sent}</p>` : ""}
+  html += `<p class="score"><b>${r.passed}</b> of ${r.total} tests passed</p><p class="points"><b>Predicted score: ${+r.points || 0} of ${FULL}</b>${best(p.id) > (r.points || 0) ? ` Your best so far is ${best(p.id)}, and that is the one that counts.` : ""}</p>${sent ? `<p class="fine sent">${sent}</p>` : ""}
     <div class="marks" role="img" aria-label="${r.passed} of ${r.total} tests passed">${r.marks.map((m, i) => `<i class="${m === "ok" ? "ok" : "no"}" title="Test ${i + 1}: ${m === "ok" ? "passed" : VERDICT[m]}"></i>`).join("")}</div>`;
   if (ok) html += `<p class="fine">The heaviest test took ${plural(r.most.steps, "step")}. All ${r.total} tests together ran in ${r.ms < 1 ? "under 1" : num(Math.round(r.ms))} ms on this computer.</p>`;
   if (r.first) html += `<section class="failed"><h3>First test that failed: test ${r.first.n}</h3><p class="fine">${esc(r.first.name)}</p>${detail(r.first, p)}</section>`;
@@ -319,8 +361,10 @@ function report(s, p, next) {
 
 Promise.all(chapters.filter((c) => c.file).map(loadChapter)).then(() => {
   if (!all().length) { app.innerHTML = '<p class="boot">The problems didn\'t load. Check your connection and reload the page.</p>'; return; }
+  for (const { p } of all()) for (const s of subs(p.id)) if (s.result.points === undefined) s.result.points = worth(p, s.result); // submissions from before there were scores
   // Progress arrived from the student's account. `old` holds the earlier values, or null if everything may have changed.
-  Account.attach("ds-arena", S, save, (old) => { if (arrived) arrived(old); if (!old || !arrived) route(); });
+  Account.attach("ds-arena", S, save, (old) => {
+    for (const { p } of all()) for (const s of subs(p.id)) s.result.points = worth(p, s.result); if (arrived) arrived(old); if (!old || !arrived) route(); });
   addEventListener("hashchange", route);
   route();
 });

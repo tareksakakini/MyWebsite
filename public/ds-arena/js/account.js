@@ -20,9 +20,10 @@ const Account = (() => {
   const put = (S, id, v) => { const [part, name] = split(id); if (part === "last") S.last = v || ""; else if (v === undefined) delete (S[part] = S[part] || {})[name]; else (S[part] = S[part] || {})[name] = v; };
   const ids = (site, S) => [...SITES[site].parts.flatMap((p) => Object.keys(S[p] || {}).map((n) => p + "." + n)), ...(SITES[site].last && S.last ? ["last.at"] : [])];
   const hasWork = (site, S) => ids(site, S).some((id) => id !== "last.at");
-  const won = (s) => s.result && s.result.verdict === "ok";
-  // the newest submissions, and always an accepted one if there is one
-  function trim(list, n) { const kept = list.slice(0, n), best = list.slice(n).find(won); if (best && !kept.some(won)) kept[n - 1] = best; return kept; }
+  // what a submission is worth (DS Arena works it out)
+  const worth = (s) => (s.result ? s.result.points ?? (s.result.verdict === "ok" ? 10 : 0) : 0);
+  // the newest submissions, and always the best one
+  function trim(list, n) { const kept = list.slice(0, n), best = list.reduce((a, b) => (worth(b) > worth(a) ? b : a), list[0]); if (best && !kept.some((s) => worth(s) >= worth(best))) kept[n - 1] = best; return kept; }
   function pack(id, v) {
     if (v === undefined) return null;
     if (!id.startsWith("subs.")) return JSON.stringify(v);
@@ -140,6 +141,13 @@ const Account = (() => {
       .finally(() => { busy = null; if (again) { again = false; soon(1000); } });
     return busy;
   }
+  // DS Arena grades, read when the student signs in and when they open the Grades page
+  let book = null, bookAt = 0;
+  async function loadGrades() {
+    if (site !== "ds-arena" || !user || !user.emailVerified || Date.now() - bookAt < 60000) return;
+    bookAt = Date.now();
+    try { const got = await cloud.grades(user.uid); if (stopped) return; const news = JSON.stringify(got) !== JSON.stringify(book); book = got; if (news) applied({}); } catch (e) { bookAt = 0; console.warn("Couldn't read the grades:", e); }
+  }
   function landed(old) { // items that changed because of another computer or tab
     for (const id of Object.keys(old)) snap[id] = mark(id);
     if (stopped) return;
@@ -173,7 +181,8 @@ const Account = (() => {
   const strangers = () => Object.keys(SITES).filter((n) => { const s = peek(n); return s.owner !== user.uid && hasWork(n, s); });
   // Decides what to do with the progress in this browser once we know who is signed in.
   function settle() {
-    if (!user) { show("out"); return; }
+    if (!user) { book = null; bookAt = 0; show("out"); return; }
+    loadGrades();
     if (!user.emailVerified) { show("verify"); return; }
     if (S.owner === user.uid) { if (state === "out" || state === "verify" || state === "ask" || state === "offline") soon(0); return; }
     if (strangers().some((n) => !peek(n).owner)) { show("ask"); return; } // progress from before signing in: the student decides
@@ -236,7 +245,7 @@ const Account = (() => {
         <label for="acct-p">Password${make ? " (at least 8 characters)" : ""}</label><input id="acct-p" type="password" autocomplete="${make ? "new-password" : "current-password"}" ${make ? 'minlength="8"' : ""} required>
         <p class="say" role="alert"></p><button class="main" type="submit">${make ? "Create account" : "Sign in"}</button></form>
         <p class="row"><button type="button" class="text" id="acct-other">${make ? "I already have an account" : "Create an account"}</button>${make ? "" : '<button type="button" class="text" id="acct-reset">Forgot your password?</button>'}</p>
-        ${make ? '<p class="small">Your email and your work on these two sites are stored online. The person who runs the sites can see them. You can delete your account at any time.</p>' : ""}`;
+        ${make ? '<p class="small">Your email, your work on these two sites and your grades are stored online. The person who runs the sites can see them. You can delete your account at any time.</p>' : ""}`;
       $("#acct-e").focus();
       $("#acct-other").onclick = () => { const e = $("#acct-e").value; form(!make); $("#acct-e").value = e; };
       if (!make) $("#acct-reset").onclick = async () => {
@@ -308,6 +317,6 @@ const Account = (() => {
     if (!user) form(false); else next();
   }
 
-  return { attach, stamp, button, note, turnedIn, get stopped() { return stopped; }, _test: { merge, take, trim, pack } };
+  return { attach, stamp, button, note, turnedIn, trim, loadGrades, get enabled() { return enabled; }, get signedIn() { return !!(user && user.emailVerified); }, get grades() { return book; }, get stopped() { return stopped; }, _test: { merge, take, trim, pack } };
 })();
 if (typeof module === "object") module.exports = Account;
