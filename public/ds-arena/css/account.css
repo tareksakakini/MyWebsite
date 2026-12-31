@@ -1,0 +1,30 @@
+/* The account button and window, in both sites. It uses each site's own colors. */
+.acct { display: inline-flex; align-items: center; gap: 8px; flex: none; min-height: 34px; min-width: 0 !important; padding: 0 12px; border: 1px solid #ffffff66; border-radius: 8px; background: transparent; color: #fff; font: 600 14px/1.2 inherit; font-family: inherit; white-space: nowrap; cursor: pointer; }
+.acct:hover { border-color: #fff !important; background: #ffffff1f; }
+.acct:focus-visible { outline: 3px solid var(--pop); outline-offset: 2px; }
+.acct i { width: 8px; height: 8px; border-radius: 50%; background: var(--pop); }
+.acct[data-state=out] i { display: none; }
+.acct[data-state=saved] i { background: #7be3a8; }
+.acct[data-state=offline] i, .acct[data-state=ask] i, .acct[data-state=verify] i { background: transparent; border: 2px solid var(--pop); }
+.acctbox { box-sizing: border-box; width: min(440px, 94vw); padding: 26px; border: 0; border-radius: 14px; background: var(--surface, var(--card)); color: var(--ink); box-shadow: 0 20px 60px #00000059; font-size: 16px; line-height: 1.5; }
+.acctbox::backdrop { background: #0c0d1a8c; }
+.acctbox h2 { margin: 0 32px 10px 0; font-size: 22px; line-height: 1.25; }
+.acctbox p { margin: 0 0 12px; }
+.acctbox label { display: block; margin: 12px 0 5px; font-weight: 600; font-size: 15px; }
+.acctbox input { box-sizing: border-box; width: 100%; min-height: 44px; padding: 8px 12px; border: 1.5px solid var(--mute, var(--edge)); border-radius: 8px; background: var(--bg); color: var(--ink); font: inherit; }
+.acctbox button { min-height: 42px; padding: 6px 16px; border: 1.5px solid var(--line); border-radius: 8px; background: transparent; color: var(--ink); font: 600 15px/1.3 inherit; font-family: inherit; cursor: pointer; }
+.acctbox button:hover { border-color: var(--brand, var(--accent)); }
+.acctbox button:disabled { opacity: .55; cursor: progress; }
+.acctbox .main { background: #2338c4; border-color: #2338c4; color: #fff; }
+.acctbox .main:hover { background: #3146d6; }
+.acctbox .danger { background: #b3261e; border-color: #b3261e; color: #fff; }
+.acctbox .text { padding: 4px 0; border: 0; color: var(--brand, var(--accent)); }
+.acctbox .text:hover { text-decoration: underline; }
+.acctbox .x { position: absolute; top: 14px; right: 14px; width: 40px; padding: 0; border: 0; font-size: 26px; font-weight: 400; }
+.acctbox .row { display: flex; flex-wrap: wrap; gap: 8px 16px; margin-top: 16px; }
+.acctbox .say { min-height: 1.5em; margin: 10px 0; color: var(--bad); font-size: 15px; }
+.acctbox .say.good { color: var(--ok, var(--good)); }
+.acctbox .small { color: var(--mute, var(--soft)); font-size: 14px; }
+.acctbox :focus-visible { outline: 3px solid color-mix(in srgb, var(--brand, var(--accent)) 50%, transparent); outline-offset: 2px; }
+@media (max-width: 480px) { .acct { padding: 0 9px; font-size: 13px; } }
+@media (min-width: 900px) { .bar .acct { margin-left: auto; } .bar .acct + .go { margin-left: 0; } }

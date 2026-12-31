@@ -5,10 +5,13 @@
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const app = $("#app");
 
-  /* ---------------- saved progress (this browser only) ---------------- */
+  /* ---------------- saved progress (in this browser; account.js also keeps it online) ---------------- */
   const KEY = "ds-gym-v1", OLD_KEY = "csc130-learn-java-v1"; // the old key keeps progress saved before the rename
   const S = Object.assign({ done: {}, code: {}, quiz: {}, last: "" }, JSON.parse(localStorage.getItem(KEY) || localStorage.getItem(OLD_KEY) || "{}"));
-  const save = () => localStorage.setItem(KEY, JSON.stringify(S));
+  const save = () => { if (Account.stopped) return; Account.stamp(); localStorage.setItem(KEY, JSON.stringify(S)); };
+  // Code is only worth saving once it differs from the starting code.
+  const keepCode = (ex, code) => { if (code === ex.starter) delete S.code[ex.id]; else S.code[ex.id] = code; save(); };
+  let here = null; // the exercise on screen
 
   /* ---------------- course data ---------------- */
   let OUTLINE = null;
@@ -34,6 +37,7 @@
   async function route() {
     const h = location.hash.replace(/^#\/?/, "");
     const parts = h.split("/").filter(Boolean);
+    here = null;
     await loadOutline();
     try {
       if (parts[0] === "chapter" && parts.length >= 4) return await viewExercise(+parts[1], +parts[2], +parts[3]);
@@ -50,7 +54,7 @@
       <a class="brand" href="#/"><span class="logo" aria-hidden="true">{ }</span><span>DS <b>Gym</b></span></a>
       ${extra}
       <span class="sp"></span>
-      <span class="pill">Java</span>
+      ${Account.button()}<span class="pill">Java</span>
     </header>`;
   }
 
@@ -82,7 +86,7 @@
       <section class="wrap">
         <h2 class="sec">16 chapters</h2>
         <ol class="weeks">${rows}</ol>
-        <p class="fine">Progress is saved in this browser. Nothing you type here is graded.</p>
+        <p class="fine">${Account.note("Progress is")} Nothing you type here is graded.</p>
       </section>
     </main>`;
   }
@@ -146,6 +150,7 @@
     const lesson = wk?.lessons[ln - 1];
     const ex = lesson?.exercises[en - 1];
     if (!ex) { location.hash = `#/chapter/${wn}`; return; }
+    here = ex;
     S.last = `${wn}/${ln}/${en}`;
     save();
     document.title = `${ex.title} · Chapter ${wn} · DS Gym`;
@@ -265,7 +270,7 @@
     let t = null;
     cm.on("change", () => {
       clearTimeout(t);
-      t = setTimeout(() => { S.code[ex.id] = cm.getValue(); save(); }, 300);
+      t = setTimeout(() => keepCode(ex, cm.getValue()), 300);
       clearErrorLine();
     });
     $("#run").addEventListener("click", () => run(ex));
@@ -315,8 +320,7 @@
     btn.innerHTML = `<span class="spin" aria-hidden="true"></span> ${Runner.state === "ready" ? "Running…" : "Loading Java…"}`;
     const term = $("#term");
     if (Runner.state !== "ready") term.innerHTML = `<span class="muted">Loading…</span>`;
-    S.code[ex.id] = cm.getValue();
-    save();
+    keepCode(ex, cm.getValue());
     clearErrorLine();
     const res = await Runner.run({ code: cm.getValue(), checks: ex.steps.map((s) => s.test), viz: ex.viz, chart: ex.chart, trace: ex.trace });
     running = false;
@@ -452,5 +456,15 @@
     });
   }
 
+  // Progress arrived from the student's account. `old` holds the earlier values, or null if everything may have changed.
+  Account.attach("ds-gym", S, save, (old) => {
+    if (!here) { if (OUTLINE) route(); return; }
+    const id = "code." + here.id;
+    if (here.kind === "code" && old && id in old) {
+      const now = S.code[here.id] ?? here.starter;
+      if (cm.getValue() === (old[id] ?? here.starter) && cm.getValue() !== now) cm.setValue(now); // leave it alone if they're typing
+    } else if (!old || "quiz." + here.id in old) { route(); return; }
+    if (S.done[here.id]) markWon(false);
+  });
   route();
 })();

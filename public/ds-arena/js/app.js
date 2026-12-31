@@ -16,7 +16,7 @@ const TICK = '<svg class="tick" viewBox="0 0 16 16" aria-hidden="true"><path d="
 const KEY = "ds-arena-v1";
 const S = { code: {}, cases: {}, subs: {}, ui: {} };
 try { Object.assign(S, JSON.parse(localStorage.getItem(KEY) || "{}")); } catch (e) { /* private window: nothing is remembered */ }
-const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* full or blocked */ } };
+const save = () => { if (Account.stopped) return; Account.stamp(); try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* full or blocked */ } };
 const subs = (id) => S.subs[id] || [];
 const solved = (id) => subs(id).some((s) => s.result.verdict === "ok");
 
@@ -26,9 +26,10 @@ const loadChapter = (c) => new Promise((ok) => { const s = document.createElemen
 const all = () => chapters.flatMap((c) => c.problems.map((p) => ({ p, c })));
 
 /* ---------------- routes ---------------- */
-let leave = null;
+let leave = null, arrived = null; // arrived: how the open problem takes in progress from the account
 function route() {
   if (leave) { leave(); leave = null; }
+  arrived = null;
   const h = location.hash.slice(1), hit = all().find((x) => x.p.id === h), m = /^chapter-(\d+)$/.exec(h);
   if (hit) return problemPage(hit.p, hit.c);
   const c = m && chapters[m[1] - 1];
@@ -53,7 +54,7 @@ function listPage(c) {
   const left = c.problems.filter((p) => !solved(p.id)).length;
   app.innerHTML = `
   <header class="cover"><div class="coverin">
-    <div><h1>${NAME}</h1><p>Every chapter has five problems: two easy, two medium and one hard. Write your solution in Java, try it on the examples, then submit it to the full set of tests.</p></div>
+    <div><h1>${NAME}</h1><p>Every chapter has five problems: two easy, two medium and one hard. Write your solution in Java, try it on the examples, then submit it to the full set of tests.</p>${Account.button() ? `<p>${Account.button()}</p>` : ""}</div>
     <figure class="map"><div class="cells">${map}</div><div class="nums" aria-hidden="true">${chapters.map((x) => `<span>${x.n}</span>`).join("")}</div>
       <figcaption>${done} of ${open.length} problems solved</figcaption></figure>
   </div></header>
@@ -61,7 +62,7 @@ function listPage(c) {
     <nav class="rail" aria-label="Chapters"><h2>Chapters</h2><ol>${chapters.map((x) => { const d = x.problems.filter((p) => solved(p.id)).length; return x.problems.length ? `<li><a href="#chapter-${x.n}" ${x === c ? 'aria-current="page"' : ""}><span>${x.n}</span><b>${esc(x.title)}</b><small>${d}/${x.problems.length}</small></a></li>` : `<li class="shut"><div><span>${x.n}</span><b>${esc(x.title)}</b></div></li>`; }).join("")}</ol>${chapters.some((x) => !x.problems.length) ? '<p class="fine">The gray chapters aren\'t open yet.</p>' : ""}</nav>
     <main><h2 class="ct">Chapter ${c.n}: ${esc(c.title)}</h2><p class="about">${esc(c.about || "")}</p>
       <ol class="problems">${rows}</ol>
-      <p class="fine">${left ? "" : "You've solved every problem in this chapter. "}Your code and submissions are saved only in this browser.</p></main>
+      <p class="fine">${left ? "" : "You've solved every problem in this chapter. "}${Account.note("Your code and submissions are")}</p></main>
   </div>`;
 }
 
@@ -79,6 +80,7 @@ function problemPage(p, c) {
     <a class="brand" href="#chapter-${c.n}">${NAME}</a>
     <a class="where" href="#chapter-${c.n}">Chapter ${c.n}: ${esc(c.title)}</a>
     <span class="steps"><a class="ico" ${prev ? `href="#${prev.id}" title="${esc(prev.title)}"` : 'aria-disabled="true"'} aria-label="Previous problem"><svg viewBox="0 0 16 16"><path d="M10 3L5 8l5 5"/></svg></a><a class="ico" ${next ? `href="#${next.id}" title="${esc(next.title)}"` : 'aria-disabled="true"'} aria-label="Next problem"><svg viewBox="0 0 16 16"><path d="M6 3l5 5-5 5"/></svg></a></span>
+    ${Account.button()}
     <span class="go"><button id="run" type="button" title="Run your code on the test cases (${key}')">Run</button><button id="submit" type="button" class="main" title="Submit to every test (${key}Enter)">Submit</button></span>
   </header>
   <div class="panes">
@@ -133,7 +135,7 @@ function problemPage(p, c) {
   split($(".grip.v"), $(".panes"), "x", "wide");
   split($(".grip.h"), $(".right"), "y", "tall");
   let wait = 0, bad = null;
-  const keepCode = () => { clearTimeout(wait); S.code[p.id] = cm.getValue(); save(); };
+  const keepCode = () => { clearTimeout(wait); if (cm.getValue() === p.starter) delete S.code[p.id]; else S.code[p.id] = cm.getValue(); save(); };
   const mark = (line) => { if (bad !== null) cm.removeLineClass(bad, "background", "badline"); bad = line && line <= cm.lineCount() ? line - 1 : null; if (bad !== null) cm.addLineClass(bad, "background", "badline"); };
   cm.on("change", () => { mark(null); clearTimeout(wait); wait = setTimeout(keepCode, 250); });
   const say = (t) => { const s = $(".saved"); s.textContent = t; clearTimeout(say.t); say.t = setTimeout(() => { s.textContent = ""; }, 4000); };
@@ -240,6 +242,13 @@ function problemPage(p, c) {
   const size = () => { clearTimeout(t); t = setTimeout(() => { cm.refresh(); drawChart(); }, 120); };
   addEventListener("keydown", keys); addEventListener("resize", size); addEventListener("pagehide", keepCode);
   leave = () => { keepCode(); removeEventListener("keydown", keys); removeEventListener("resize", size); removeEventListener("pagehide", keepCode); };
+  arrived = (old) => {
+    const id = "code." + p.id, now = S.code[p.id] ?? p.starter;
+    if (!old) { cm.setValue(now); return; } // the whole page is about to be drawn again
+    if (id in old && cm.getValue() === (old[id] ?? p.starter) && cm.getValue() !== now) cm.setValue(now); // leave it alone if they're typing
+    if ("cases." + p.id in old && !$("#p-case").contains(document.activeElement)) { cases = S.cases[p.id] || start.map((x) => [...x]); shown = 0; drawCases(); }
+    if ("subs." + p.id in old && !busy) { open = 0; drawSubs(); }
+  };
   Runner.start();
   scrollTo(0, 0);
 }
@@ -309,6 +318,8 @@ function report(s, p, next) {
 
 Promise.all(chapters.filter((c) => c.file).map(loadChapter)).then(() => {
   if (!all().length) { app.innerHTML = '<p class="boot">The problems didn\'t load. Check your connection and reload the page.</p>'; return; }
+  // Progress arrived from the student's account. `old` holds the earlier values, or null if everything may have changed.
+  Account.attach("ds-arena", S, save, (old) => { if (arrived) arrived(old); if (!old || !arrived) route(); });
   addEventListener("hashchange", route);
   route();
 });
