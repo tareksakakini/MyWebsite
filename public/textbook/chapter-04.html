@@ -1,0 +1,499 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chapter 4: Recursion</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;600&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&display=swap">
+<link rel="stylesheet" href="css/book.css">
+</head>
+<body>
+<a class="skip" href="#scope">Skip to the text</a>
+<header class="opener">
+  <nav class="top" aria-label="Book"><a href="index.html">Data Structures and Algorithm Analysis</a><span>An interactive textbook</span></nav>
+  <div class="openergrid">
+    <div>
+      <p class="chapno">Chapter 4</p>
+      <h1>Recursion</h1>
+      <p class="lead">A method can call another method. It can even call itself, which sounds like a mistake and turns out to be one of the most powerful ideas in programming. To trust it, you need to know what really happens during a call. So we look behind the scenes first, and then let methods loose on themselves.</p>
+    </div>
+    <div id="opener" class="curves chainart" role="img" aria-label="Six boxes, each drawn inside the one before it and a little smaller. The smallest one is filled."></div>
+  </div>
+</header>
+
+<div class="shell">
+<details id="menu" open>
+  <summary>In this chapter</summary>
+  <nav id="toc" aria-label="Sections of this chapter">
+    <a href="#scope"><b>4.1</b> Calls and variables</a>
+    <a href="#call-stack"><b>4.2</b> The call stack</a>
+    <a href="#heap"><b>4.3</b> The heap</a>
+    <a href="#garbage"><b>4.4</b> Garbage and loitering</a>
+    <a href="#pools"><b>4.5</b> Pools</a>
+    <a href="#recursion"><b>4.6</b> Recursion</a>
+    <a href="#runaway"><b>4.7</b> When it never ends</a>
+    <a href="#fibonacci"><b>4.8</b> Calls that branch</a>
+    <a href="#euclid"><b>4.9</b> Euclid</a>
+    <a href="#design"><b>4.10</b> Recursion or a loop?</a>
+    <a href="#review"><b>4.11</b> Review and practice</a>
+  </nav>
+</details>
+
+<main>
+
+<!-- ================================================================== 4.1 -->
+<section id="scope">
+<h2><span>4.1</span> Every call has its own variables</h2>
+
+<p>Two words first, because they are easy to mix up. The names in a method’s first line are its <dfn>parameters</dfn>. The values you hand over when you call it are the <dfn>arguments</dfn>. When a call starts, each argument is copied into the parameter in the same position.</p>
+<pre class="java">
+static double average(double a, double b) {    // a and b are parameters
+    double sum = a + b;
+    return sum / 2;
+}
+
+double grade = average(82, 95);                // 82 and 95 are arguments
+</pre>
+<p>Variables declared inside a method are <dfn>local variables</dfn>. Only that method can see them, and parameters count as local variables too. The part of a program where a name can be used is called its <dfn>scope</dfn>. Two methods can both have a variable <code>x</code>, and nothing goes wrong. They are different variables that happen to share a name, like two people called Sam in different cities.</p>
+<p>A variable declared <i>outside</i> all methods is visible to every method in the class. In Java you write <code>static</code> in front of it. Such variables are often called <dfn>global variables</dfn>. They look convenient, but any method can change them at any time. A method that does so has a <dfn>side effect</dfn>: you can’t tell what it does by looking at its arguments and its result alone. Passing values in and returning a result is almost always easier to understand.</p>
+<p>Step through the three programs and keep an eye on who owns which variable.</p>
+
+<figure class="lab" id="lab-scope">
+  <figcaption><b>Interactive 4.1</b> Whose variable is it?</figcaption>
+  <p class="fallback">This interactive needs JavaScript.</p>
+</figure>
+
+
+<div class="check" id="q-scope">
+<p>What does this print?</p>
+<pre class="java">
+static void change(int x) {
+    x = 99;
+}
+
+static void main() {
+    int x = 5;
+    change(x);
+    System.out.println(x);
+}
+</pre>
+<ol>
+  <li data-why="change has its own x. It received a copy of the value 5 and changed the copy.">99</li>
+  <li data-right data-why="The parameter x is a different variable. main’s x never changes.">5</li>
+  <li data-why="Each method has its own scope, so the same name can be used in both.">It doesn’t compile, because <code>x</code> is declared twice</li>
+</ol></div>
+</section>
+
+<!-- ================================================================== 4.2 -->
+<section id="call-stack">
+<h2><span>4.2</span> Where local variables live: the call stack</h2>
+
+<p>When <code>main</code> calls <code>a</code>, and <code>a</code> calls <code>b</code>, the computer has to remember where to continue after each one is finished. The most recent call always finishes first. Last in, first out. You know the data structure for that.</p>
+<p>The <dfn>call stack</dfn>, or system stack, is a region of memory that works like the stack in Chapter 3. Every time a method is called, an <dfn>activation record</dfn> is pushed on it, also known as a stack frame. It holds everything that this one call needs:</p>
+<dl class="rules">
+  <div><dt>Parameters</dt><dd>With the argument values already copied in.</dd></div>
+  <div><dt>Local variables</dt><dd>Fresh ones for every call.</dd></div>
+  <div><dt>The return address</dt><dd>Where to continue when the call is over.</dd></div>
+</dl>
+<p>When the method returns, its record is popped and its variables cease to exist. Only the returned value is passed back. Then the method below, which has been waiting all along, carries on exactly where it stopped.</p>
+
+<figure class="lab" id="lab-frames">
+  <figcaption><b>Interactive 4.2</b> Watch the stack grow and shrink</figcaption>
+  <p class="fallback">This interactive needs JavaScript.</p>
+</figure>
+
+<p>This is why local variables are so well behaved. They are created without any effort when a call starts, and cleaned up without any effort when it ends. Nothing that happens in one call can disturb another one, not even another call of the <i>same</i> method. Remember that last part. It is the reason recursion works.</p>
+
+<div class="check" id="q-frames">
+<p><code>main</code> calls <code>a</code>. <code>a</code> calls <code>b</code>, which returns. Then <code>a</code> calls <code>c</code>. While <code>c</code> is running, what is on the stack, from bottom to top?</p>
+<ol>
+  <li data-why="b has returned, so its record was popped before c was called."><code>main</code>, <code>a</code>, <code>b</code>, <code>c</code></li>
+  <li data-right data-why="b’s record was popped when it returned. c’s record then took its place on top of a."><code>main</code>, <code>a</code>, <code>c</code></li>
+  <li data-why="main and a haven’t finished. Their records are waiting underneath."><code>c</code> only</li>
+</ol></div>
+</section>
+
+<!-- ================================================================== 4.3 -->
+<section id="heap">
+<h2><span>4.3</span> Data that outlives a call: the heap</h2>
+
+<p>If everything vanished when a method returns, no method could ever build a list for somebody else. That is what the <dfn>heap</dfn> is for: a second region of memory, where data can stay as long as it is needed. (It has nothing to do with the heap <i>data structure</i> in Chapter 11. They only share a name.)</p>
+<p>In Java the split is simple. Whatever you create with <code>new</code> goes on the heap, and that includes arrays. Local variables go on the stack. A variable of a class or array type is a <dfn>reference variable</dfn>: the variable sits on the stack, and all it contains is the location of an object on the heap.</p>
+<div class="scroll"><table class="tour">
+<thead><tr><th></th><th>Stack</th><th>Heap</th></tr></thead>
+<tbody>
+<tr><td>What is there</td><td>Parameters and local variables</td><td>Objects and arrays</td></tr>
+<tr><td>Created by</td><td>Calling a method</td><td><code>new</code></td></tr>
+<tr><td>Gone when</td><td>The method returns</td><td>Nothing refers to it any more</td></tr>
+<tr><td>Order</td><td>Strictly last in, first out</td><td>Any order</td></tr>
+<tr><td>Too much of it</td><td><code>StackOverflowError</code></td><td><code>OutOfMemoryError</code></td></tr>
+</tbody></table></div>
+<p>Now something from Chapter 2 makes sense. When you pass a node to a method, the <i>reference</i> is copied, not the node. Both variables lead to the same object, so the method can change it, and the caller will see the change.</p>
+
+<figure class="lab" id="lab-heap">
+  <figcaption><b>Interactive 4.3</b> Stack on the left, heap on the right</figcaption>
+  <p class="fallback">This interactive needs JavaScript.</p>
+</figure>
+
+
+<div class="check" id="q-heap">
+<p>Inside a method, <code>Node n = new Node(7);</code> runs, and then the method ends without returning <code>n</code>. What is left?</p>
+<ol>
+  <li data-why="n is a local variable. It disappears with the activation record.">The variable <code>n</code></li>
+  <li data-right data-why="The node is on the heap and doesn’t vanish with the call. But its only reference is gone, so it is garbage now.">An object that nothing refers to</li>
+  <li data-why="The variable is gone at once, but the object on the heap stays until the garbage collector reclaims it.">Nothing at all</li>
+</ol></div>
+</section>
+
+<!-- ================================================================== 4.4 -->
+<section id="garbage">
+<h2><span>4.4</span> Garbage, and objects that loiter</h2>
+
+<p>Nothing in the last program deleted an object. In Java nobody has to. A part of the runtime called the <dfn>garbage collector</dfn> looks for objects that can no longer be used and gives their memory back.</p>
+<p>How can it know? One approach is <dfn>reference counting</dfn>. Every object keeps a count of the references to it. A new reference adds one, and a removed reference takes one away. At zero, the object is garbage. It is simple, and some languages use it. But it has a blind spot. If two objects refer to each other, neither count ever gets to zero, even when nobody else knows about them.</p>
+<p>Java’s collectors ask a better question: <dfn>reachability</dfn>. Starting from the variables on the stack and the static variables, follow every reference you can find. What you reach is alive. Everything else is garbage. Cut some references below and compare the two approaches.</p>
+
+<figure class="lab" id="lab-garbage">
+  <figcaption><b>Interactive 4.4</b> What can be thrown away?</figcaption>
+  <p class="fallback">This interactive needs JavaScript.</p>
+</figure>
+
+
+<h3>Loitering</h3>
+<p>A garbage collector can’t read your mind. Say a list keeps names in a partially filled array, and <code>end</code> is the first free index. To remove the last name, it seems to be enough to move <code>end</code> back by one. The list will never look at that slot again.</p>
+<p>But the array still refers to the object in it. As far as the garbage collector can tell, somebody might need it. The object is <dfn>loitering</dfn>: useless, and impossible to reclaim. One forgotten name is harmless. Thousands of forgotten pictures are not, and a program that keeps collecting them gets slower and finally runs out of memory. The cure takes one line: set the slot to <code>null</code>.</p>
+
+<figure class="lab" id="lab-loiter">
+  <figcaption><b>Interactive 4.5</b> Remove the last one</figcaption>
+  <p class="fallback">This interactive needs JavaScript.</p>
+</figure>
+
+
+<div class="check" id="q-garbage">
+<p>Node A refers to B, and B refers to A. No variable refers to either of them. Which one is true in Java?</p>
+<ol>
+  <li data-why="That would happen with pure reference counting. Java looks at what can be reached from the variables.">They stay forever, because each has a reference count of 1</li>
+  <li data-right data-why="Neither can be reached from a variable, so the program can never use them again. That they know each other doesn’t help.">Both can be reclaimed</li>
+  <li data-why="Neither one is reachable. There is no reason to treat them differently.">Only one of them can be reclaimed</li>
+</ol></div>
+</section>
+
+<!-- ================================================================== 4.5 -->
+<section id="pools">
+<h2><span>4.5</span> Pools: recycling nodes</h2>
+
+<p>Creating an object isn’t free, and neither is collecting it later. Usually this doesn’t matter, because Java is very good at both. But a program that adds and removes nodes millions of times per second may want to spare the heap the trouble.</p>
+<p>The idea is to recycle. A <dfn>pool</dfn> is a collection of objects that are ready to be used again. When a node is removed from the list, don’t let it go. Clear its data and put it in the pool. When a new node is needed, look in the pool first, and only call <code>new</code> if it is empty.</p>
+<p>For a linked list, the pool can be a second linked list. Removing a node from one and adding it at the head of the other takes three steps, all of them O(1). Add and remove a few times, and watch <code>made</code>, which counts the calls of <code>new</code>.</p>
+
+<figure class="lab" id="lab-pool">
+  <figcaption><b>Interactive 4.6</b> A list with a recycling bin</figcaption>
+  <p class="fallback">This interactive needs JavaScript.</p>
+</figure>
+
+<p>Clearing the data matters for the same reason as before: a node in the pool that still refers to a big object makes that object loiter. There is another danger. A list that once held a million nodes would keep a million spare ones forever, so real pools have a maximum size.</p>
+
+<div class="check" id="q-pool">
+<p>A list with a pool starts empty. You add 3 nodes, remove 2, and add 4. How many times was <code>new</code> called?</p>
+<ol>
+  <li data-why="That is without a pool. Two of the later nodes come from the pool.">7</li>
+  <li data-right data-why="The first 3 are new. Two go into the pool and are used again, and the last 2 are new: 3 + 2 = 5.">5</li>
+  <li data-why="The pool only has 2 nodes for the 4 that are added later, so 2 more have to be created on top of the first 3.">4</li>
+</ol></div>
+</section>
+
+<!-- ================================================================== 4.6 -->
+<section id="recursion">
+<h2><span>4.6</span> A method that calls itself</h2>
+
+<p>Now for the main event. <dfn>Recursion</dfn> means that a method calls itself, directly or by way of other methods. It works for problems that contain smaller versions of themselves.</p>
+<p>The factorial of 5 is 5! = 5 × 4 × 3 × 2 × 1 = 120. Look closely: the part after the first × is just 4!. So 5! = 5 × 4!, and the same goes for every other number.</p>
+<p class="eq"><i>n</i>! = <i>n</i> × (<i>n</i> − 1)!</p>
+<p>This would go on forever, if we didn’t know one answer without computing anything: 1! = 1. That is all we need.</p>
+<pre class="java">
+static int factorial(int n) {
+    if (n &lt;= 1) {
+        return 1;                       // base case
+    }
+    return n * factorial(n - 1);        // recursive case
+}
+</pre>
+<p>Every recursive method has these two parts:</p>
+<dl class="rules">
+  <div><dt>The base case</dt><dd>A problem so small that the answer is obvious. No further calls. This is where the recursion ends.</dd></div>
+  <div><dt>The recursive case</dt><dd>Everything else. The method calls itself with a <i>smaller</i> problem and builds its answer from the result.</dd></div>
+</dl>
+<p>Step through it and watch the stack. Each call gets its own <code>n</code>, and each one waits for the call above it. Nothing is multiplied on the way up. All the multiplying happens on the way down, as the calls return. (The last line is split in two here, so that you can see what comes back.)</p>
+
+<figure class="lab" id="lab-factorial">
+  <figcaption><b>Interactive 4.7</b> Factorial, call by call</figcaption>
+  <p class="fallback">This interactive needs JavaScript.</p>
+</figure>
+
+<p>If this makes you dizzy, there is a trick that experienced programmers use all the time. <b>Don’t follow the calls. Trust them.</b> Ask only two questions. Is the base case right? And if <code>factorial(n - 1)</code> returns the correct answer, does this method do the right thing with it? If both answers are yes, it works for every <i>n</i>. (That is the idea behind proofs by induction, if you have met them.)</p>
+
+<h3>Before or after</h3>
+<p>A statement <i>before</i> the recursive call runs on the way to the base case. A statement <i>after</i> it has to wait until all the inner calls are done, so it runs on the way back. Guess what each version prints, then run it.</p>
+
+<figure class="lab" id="lab-order">
+  <figcaption><b>Interactive 4.8</b> Before the call or after it</figcaption>
+  <p class="fallback">This interactive needs JavaScript.</p>
+</figure>
+
+
+<div class="check" id="q-recursion">
+<p>What does <code>mystery(4)</code> return?</p>
+<pre class="java">
+static int mystery(int n) {
+    if (n == 0) return 0;
+    return n + mystery(n - 1);
+}
+</pre>
+<ol>
+  <li data-why="Only the outermost call adds 4. The inner calls add 3, 2 and 1.">4</li>
+  <li data-why="That is 4!, which multiplies. This one adds.">24</li>
+  <li data-right data-why="4 + 3 + 2 + 1 + 0 = 10. It adds up all the numbers from n down to 0.">10</li>
+</ol></div>
+</section>
+
+<!-- ================================================================== 4.7 -->
+<section id="runaway">
+<h2><span>4.7</span> When it never ends</h2>
+
+<p>Forget the base case, and the calls never stop:</p>
+<pre class="java">
+static void toInfinity() {
+    System.out.println("To infinity!");
+    toInfinity();
+    System.out.println("and beyond!");    // nobody ever gets here
+}
+</pre>
+<p>This is <dfn>runaway recursion</dfn>. A loop that never ends just keeps running. A recursion that never ends keeps <i>pushing</i>, and the stack has a limit. When it is full, Java stops the program with a <code>StackOverflowError</code>.</p>
+<p>A missing base case is only one of the ways to get there. A base case can also be there and never be reached, because the problem doesn’t get smaller, or because the calls jump over it. And sometimes a program is recursive by accident: <code>a</code> calls <code>b</code>, <code>b</code> calls <code>c</code>, and somebody changes <code>c</code> so that it calls <code>a</code>.</p>
+
+<figure class="lab" id="lab-runaway">
+  <figcaption><b>Interactive 4.9</b> Find out why it doesn’t stop</figcaption>
+  <p class="fallback">This interactive needs JavaScript.</p>
+</figure>
+
+<p>Before you run a recursive method, check three things. There is a base case. Every recursive call gets closer to it. No input can jump over it.</p>
+
+<div class="check" id="q-runaway">
+<p>For which arguments does this method run away?</p>
+<pre class="java">
+static int half(int n) {
+    if (n == 1) return 0;
+    return 1 + half(n / 2);
+}
+</pre>
+<ol>
+  <li data-why="That is true for every positive number. But 0 / 2 is 0, again and again.">None. Dividing always gets you to 1</li>
+  <li data-right data-why="0 / 2 = 0, so it never reaches 1. Negative numbers end up at 0, because integer division drops the fraction. Writing n &lt;= 1 fixes both.">For 0 and for negative numbers</li>
+  <li data-why="Integer division takes care of those. 7 becomes 3, then 1.">For odd numbers</li>
+</ol></div>
+</section>
+
+<!-- ================================================================== 4.8 -->
+<section id="fibonacci">
+<h2><span>4.8</span> Calls that branch: Fibonacci</h2>
+
+<p>In 1202, Leonardo of Pisa, known as Fibonacci, asked a question about rabbits. You start with one newborn pair. From its second month on, a pair produces another pair every month. How many pairs are there after <i>n</i> months, if none of them die?</p>
+<p>This month’s pairs are all of last month’s pairs, plus one newborn pair for every pair that is old enough. Those are the pairs that were there two months ago:</p>
+<p class="eq">fib(<i>n</i>) = fib(<i>n</i> − 1) + fib(<i>n</i> − 2), and fib(1) = fib(2) = 1</p>
+<p>The sequence starts 1, 1, 2, 3, 5, 8, 13, 21, 34. As a method, it is almost the same formula:</p>
+<pre class="java">
+static int fib(int n) {
+    if (n &lt;= 2) return 1;
+    return fib(n - 1) + fib(n - 2);
+}
+</pre>
+<p>Beautiful, and terribly slow. Each call makes <i>two</i> more calls, so instead of a tower we get a tree. Worse, the same questions are asked over and over. Click a call in the tree to see all the places where the same work is repeated.</p>
+
+<figure class="lab" id="lab-fib">
+  <figcaption><b>Interactive 4.10</b> The tree of calls</figcaption>
+  <p class="fallback">This interactive needs JavaScript.</p>
+</figure>
+
+<p>The number of calls grows in step with the Fibonacci numbers themselves, by a factor of about 1.6 for every step of <i>n</i>. That is exponential. fib(50) takes about 25 billion calls.</p>
+<p>The fix is to never answer the same question twice. Keep an array of answers, and look there first:</p>
+<pre class="java">
+static int[] memo = new int[100];
+
+static int fib(int n) {
+    if (n &lt;= 2) return 1;
+    if (memo[n] == 0) {
+        memo[n] = fib(n - 1) + fib(n - 2);
+    }
+    return memo[n];
+}
+</pre>
+<p>This is called <dfn>memoization</dfn>. Now there are only about 2<i>n</i> calls, so the time drops from exponential to O(<i>n</i>). The depth of the recursion is <i>n</i> in both versions, so both need O(<i>n</i>) space on the stack.</p>
+
+<div class="check" id="q-fib">
+<p>Without memoization, how many times is <code>fib(2)</code> called while computing <code>fib(5)</code>?</p>
+<ol>
+  <li data-why="It would be 1 with memoization, more or less. Without it, the calls are repeated.">1</li>
+  <li data-why="Count again. fib(5) needs fib(4) and fib(3). fib(4) needs fib(3) and fib(2). Each fib(3) needs another fib(2).">2</li>
+  <li data-right data-why="Once from fib(4) directly, and once from each of the two calls of fib(3).">3</li>
+</ol></div>
+</section>
+
+<!-- ================================================================== 4.9 -->
+<section id="euclid">
+<h2><span>4.9</span> The oldest algorithm that is still in use</h2>
+
+<p>The greatest common divisor of two numbers is the largest number that divides both. For 64 and 40 it is 8. More than 2000 years ago, Euclid described a way to find it that is still used today, for example in cryptography.</p>
+<p>Picture a floor that is 60 by 24. What is the largest square tile that covers it exactly, without cutting any? Lay down the biggest squares that fit, 24 by 24. Two of them fit, and a strip of 12 by 24 is left. Any tile that covers the strip exactly also covers the big squares. So the same question remains, for a smaller floor. That is recursion with your own two hands.</p>
+<p>The strip has the width 60 % 24 = 12, the remainder of the division. Which gives us:</p>
+<p class="eq">gcd(<i>a</i>, <i>b</i>) = gcd(<i>b</i>, <i>a</i> % <i>b</i>), and gcd(<i>a</i>, 0) = <i>a</i></p>
+<pre class="java">
+static int gcd(int a, int b) {
+    if (b == 0) return a;
+    return gcd(b, a % b);
+}
+</pre>
+
+<figure class="lab" id="lab-euclid">
+  <figcaption><b>Interactive 4.11</b> Tile the floor</figcaption>
+  <p class="fallback">This interactive needs JavaScript.</p>
+</figure>
+
+<p>The numbers shrink remarkably fast. After every two calls, the larger one is less than half of what it was, so the number of calls is O(log <i>n</i>). Two numbers with a hundred digits take only a few hundred steps. Trying every possible divisor would outlast the universe.</p>
+
+<div class="check" id="q-euclid">
+<p>Which calls does <code>gcd(84, 20)</code> make?</p>
+<ol>
+  <li data-why="That is the older version, which subtracts. The remainder does all of those subtractions in one step."><code>gcd(64, 20)</code>, <code>gcd(44, 20)</code>, …</li>
+  <li data-right data-why="84 % 20 = 4, then 20 % 4 = 0. The base case returns 4."><code>gcd(20, 4)</code>, <code>gcd(4, 0)</code></li>
+  <li data-why="The second argument is the remainder of 20 / 4, which is 0, not the quotient."><code>gcd(20, 4)</code>, <code>gcd(4, 5)</code></li>
+</ol></div>
+</section>
+
+<!-- ================================================================== 4.10 -->
+<section id="design">
+<h2><span>4.10</span> Recursion or a loop?</h2>
+
+<p>Anything you can do with recursion, you can also do with a loop, and the other way around. Here is factorial once more:</p>
+<pre class="java">
+static int factorial(int n) {
+    int result = 1;
+    for (int i = 2; i &lt;= n; i++) {
+        result = result * i;
+    }
+    return result;
+}
+</pre>
+<p>Both take O(<i>n</i>) time. But the loop needs O(1) space, and the recursive version needs a stack of <i>n</i> records, each of which takes a little time to push and pop. For a simple countdown like this one, the loop is the better choice in Java.</p>
+<p>Recursion pays off when a problem <i>branches</i>. Then a loop would have to keep its own stack to remember the parts that are still waiting, and you would be writing by hand what the call stack does for free. You will meet it again and again in this book: searching (Chapter 5), sorting (Chapter 6), trees (Chapters 8 to 11), and walking through graphs (Chapter 13). The Towers of Hanoi in Chapter 1 were a first example.</p>
+
+<h3>A recipe</h3>
+<ol>
+  <li><b>Say what the method does</b>, in one sentence that includes its parameters. “<code>sum(a, n)</code> returns the sum of the first <i>n</i> elements of <code>a</code>.”</li>
+  <li><b>Find the smallest problem.</b> What is the answer for 0, for an empty list, for a single letter?</li>
+  <li><b>Shrink the problem.</b> Assume that the method already works for anything smaller. How does that help you with the full size?</li>
+  <li><b>Check that it always arrives.</b> Does every call get closer to the base case, for every input that is allowed?</li>
+</ol>
+<p>For the sum, step 2 gives 0 for <i>n</i> = 0. Step 3 says that the sum of <i>n</i> elements is the sum of the first <i>n</i> − 1 plus the last one.</p>
+<pre class="java">
+static int sum(int[] a, int n) {
+    if (n == 0) return 0;
+    return sum(a, n - 1) + a[n - 1];
+}
+</pre>
+
+<div class="check" id="q-design">
+<p>For which of these is recursion the natural choice?</p>
+<ol>
+  <li data-why="One pass with a loop does it, using no extra memory.">Finding the largest number in an array</li>
+  <li data-right data-why="Every subfolder is a smaller version of the same problem, and there can be several on each level.">Listing all files in a folder, including those in its subfolders, and their subfolders</li>
+  <li data-why="A loop is perfect for this. A million nested calls would overflow the stack.">Printing the numbers from 1 to 1,000,000</li>
+</ol></div>
+</section>
+
+<!-- ================================================================== 4.11 -->
+<section id="review">
+<h2><span>4.11</span> Review and practice</h2>
+
+
+<h3>The chapter in eight sentences</h3>
+<ul class="recap">
+  <li>Arguments are copied into parameters, and every call has its own local variables.</li>
+  <li>Each call pushes an activation record on the call stack, and returning pops it.</li>
+  <li>Objects live on the heap, and variables on the stack refer to them.</li>
+  <li>Java reclaims objects that can’t be reached from any variable, so don’t let old references loiter.</li>
+  <li>A recursive method needs a base case, and every call has to get closer to it.</li>
+  <li>Work before the recursive call happens on the way in, and work after it happens on the way out.</li>
+  <li>One recursive call makes a chain. Two make a tree, which can be exponential unless you remember the answers.</li>
+  <li>To write one, assume that the call for the smaller problem works, and build on it.</li>
+</ul>
+
+<h3>Write it yourself</h3>
+<p>No loops allowed in these, at least not on paper. The page can’t stop you, but you would miss the point.</p>
+
+<figure class="lab" id="lab-write">
+  <figcaption><b>Interactive 4.12</b> Four recursive methods</figcaption>
+  <p class="fallback">This interactive needs JavaScript.</p>
+</figure>
+
+
+<h3>Practice problems</h3>
+
+<ol class="problems">
+<li><p>What does <code>f(3)</code> print?</p>
+<pre class="java">
+static void f(int n) {
+    if (n == 0) return;
+    System.out.print(n + " ");
+    f(n - 1);
+    System.out.print(n + " ");
+}
+</pre>
+<details><summary>Solution</summary><p><code>3 2 1 1 2 3</code>. The first print runs on the way in, the second one on the way out.</p></details></li>
+
+<li><p>How many activation records are on the stack when the base case of <code>factorial(6)</code> runs? Leave out <code>main</code>.</p>
+<details><summary>Solution</summary><p>Six: <code>factorial(6)</code>, <code>(5)</code>, <code>(4)</code>, <code>(3)</code>, <code>(2)</code> and <code>(1)</code>.</p></details></li>
+
+<li><p>A method creates an array of 1000 numbers, stores it in a local variable and returns the array. What is on the stack and what is on the heap, during the call and after it?</p>
+<details><summary>Solution</summary><p>During the call, the local variable is on the stack, and the array is on the heap. After the call, the variable is gone. The array is still there if the caller stored the returned reference. If not, it is garbage.</p></details></li>
+
+<li><p>Compute gcd(252, 105) with Euclid’s algorithm. Write down every call.</p>
+<details><summary>Solution</summary><p>gcd(252, 105), gcd(105, 42), gcd(42, 21), gcd(21, 0) = 21.</p></details></li>
+
+<li><p>This method should count the digits of a positive number, but it runs away. Why? Fix it.</p>
+<pre class="java">
+static int digits(int n) {
+    return 1 + digits(n / 10);
+}
+</pre>
+<details><summary>Solution</summary><p>It has no base case. When n drops to 0, it keeps calling <code>digits(0)</code>. Add <code>if (n &lt; 10) return 1;</code> as the first line.</p></details></li>
+
+<li><p>Write a recursive method <code>power(b, n)</code> that returns <i>b</i> to the power <i>n</i>. How many multiplications does it do? Can you do it with about log <i>n</i> of them?</p>
+<details><summary>Solution</summary><p>The simple version returns 1 for n = 0 and <code>b * power(b, n - 1)</code> otherwise, with <i>n</i> multiplications. For the faster one, compute <code>half = power(b, n / 2)</code> once. The answer is <code>half * half</code>, times another <code>b</code> if <i>n</i> is odd. Since <i>n</i> is halved each time, there are O(log <i>n</i>) calls.</p></details></li>
+
+<li><p>How many calls does <code>fib(6)</code> make without memoization, counting <code>fib(6)</code> itself?</p>
+<details><summary>Solution</summary><p>Let c(n) be the number of calls. c(1) = c(2) = 1 and c(n) = 1 + c(n − 1) + c(n − 2). So c(3) = 3, c(4) = 5, c(5) = 9 and c(6) = 15.</p></details></li>
+
+<li><p>A stack stores objects in an array. Its <code>pop</code> is <code>count--; return items[count];</code>. What is wrong with it, although it always returns the right object?</p>
+<details><summary>Solution</summary><p>The array still refers to the popped object, so it loiters until another push overwrites the slot. Save the item, set <code>items[count] = null</code>, and then return it.</p></details></li>
+
+<li><p>Write a recursive method that prints a linked list backward, using only the links to the next nodes. How much extra memory does it use?</p>
+<details><summary>Solution</summary><p><code>static void back(Node n) { if (n == null) return; back(n.next); System.out.println(n.data); }</code>. It prints on the way out. There is one activation record per node, so it uses O(<i>n</i>) memory. A very long list would overflow the stack.</p></details></li>
+
+<li><p>Rewrite <code>gcd</code> with a loop.</p>
+<details><summary>Solution</summary><p><code>while (b != 0) { int r = a % b; a = b; b = r; } return a;</code>. When the recursive call is the very last thing a method does, turning it into a loop is always this easy.</p></details></li>
+</ol>
+
+<nav class="next" aria-label="Chapters"><a href="chapter-03.html">Previous: Chapter 3, Stacks &amp; Queues</a><a href="index.html">All chapters</a><a href="chapter-05.html">Next: Chapter 5, Binary Search &amp; Basic Sorting</a></nav>
+</section>
+
+</main>
+</div>
+
+<script src="js/java.js"></script>
+<script src="js/widgets.js"></script>
+<script src="js/memory.js"></script>
+<script src="js/labs.js"></script>
+<script src="js/chapter-04.js"></script>
+</body>
+</html>

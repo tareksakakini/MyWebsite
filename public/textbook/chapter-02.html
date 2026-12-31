@@ -1,0 +1,501 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chapter 2: Linked Lists</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;600&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&display=swap">
+<link rel="stylesheet" href="css/book.css">
+</head>
+<body>
+<a class="skip" href="#arrays">Skip to the text</a>
+<header class="opener">
+  <nav class="top" aria-label="Book"><a href="index.html">Data Structures and Algorithm Analysis</a><span>An interactive textbook</span></nav>
+  <div class="openergrid">
+    <div>
+      <p class="chapno">Chapter 2</p>
+      <h1>Linked Lists</h1>
+      <p class="lead">An array keeps everything side by side, which makes it fast to read and painful to grow. A linked list lets every item live wherever there is room, and remembers only where the next one is. This chapter is about what you gain, what you pay, and how to rewire the links without losing anything.</p>
+    </div>
+    <div id="opener" class="curves chainart" role="img" aria-label="Four nodes joined by arrows. The first is called head, and the last one points to null."></div>
+  </div>
+</header>
+
+<div class="shell">
+<details id="menu" open>
+  <summary>In this chapter</summary>
+  <nav id="toc" aria-label="Sections of this chapter">
+    <a href="#arrays"><b>2.1</b> Arrays: one block of memory</a>
+    <a href="#partial"><b>2.2</b> Arrays that don’t move</a>
+    <a href="#nodes"><b>2.3</b> A chain of nodes</a>
+    <a href="#traverse"><b>2.4</b> Walking the list</a>
+    <a href="#rewire"><b>2.5</b> Adding and removing</a>
+    <a href="#tail"><b>2.6</b> Keeping a tail</a>
+    <a href="#doubly"><b>2.7</b> Doubly linked lists</a>
+    <a href="#class"><b>2.8</b> A LinkedList class</a>
+    <a href="#costs"><b>2.9</b> What does it cost?</a>
+    <a href="#review"><b>2.10</b> Review and practice</a>
+  </nav>
+</details>
+
+<main>
+
+<!-- ================================================================== 2.1 -->
+<section id="arrays">
+<h2><span>2.1</span> Arrays: one block of memory</h2>
+
+<p>A <dfn>data structure</dfn> is a way of storing and organizing data. Each one makes some operations fast and others slow, so choosing well depends on how the data will be used. You already know one data structure: the array. Let’s look underneath it, because the linked list is an answer to its biggest weakness.</p>
+
+<p>An array is one <dfn>contiguous</dfn> block of memory: elements of the same type, sitting side by side with no gaps. That one fact explains why <code>a[i]</code> is so fast. The computer doesn’t search for element <i>i</i>. It calculates where it must be:</p>
+<p class="eq">address = start + (index × element size)</p>
+<p>One multiplication and one addition, whether the array has ten elements or ten million. Reading or writing an element is O(1). Try it below.</p>
+
+<figure class="lab" id="lab-address">
+  <figcaption><b>Interactive 2.1</b> Where is element <i>i</i>?</figcaption>
+  <p class="fallback">This interactive needs JavaScript.</p>
+</figure>
+
+<p>The formula also explains why counting starts at 0. The index is really a distance: how many elements to skip from the start. The first element is zero steps away.</p>
+<p>There is a bonus, too. Since locations are calculated, nothing extra has to be stored to find them. The <dfn>auxiliary storage</dfn>, meaning memory used for something other than the data itself, is O(1).</p>
+
+<h3>The price: growing</h3>
+<p>Now the bad news. The block has to stay in one piece, and the memory right after it may already belong to something else. To make the array bigger, a program has to find a new, larger block, copy every element into it, and let the old one go. Copying <i>n</i> elements takes O(<i>n</i>) time.</p>
+<p>An array that resizes itself this way is called a <dfn>dynamic array</dfn>. How much it hurts depends on how much extra room you ask for each time. Add elements to the two arrays below and compare the copying.</p>
+
+<figure class="lab" id="lab-grow">
+  <figcaption><b>Interactive 2.2</b> The cost of growing</figcaption>
+  <p class="fallback">This interactive needs JavaScript.</p>
+</figure>
+
+<details class="aside"><summary>Why does doubling work so well?</summary>
+<p>If the array grows by one slot at a time, adding <i>n</i> elements copies 0 + 1 + 2 + … + (<i>n</i> − 1) = <i>n</i>(<i>n</i> − 1)/2 elements in total. That is O(<i>n</i>²). If it doubles, it copies 1 + 2 + 4 + 8 + … elements, and a sum like that is always less than 2<i>n</i>. Spread over <i>n</i> additions, that is fewer than two copies per addition. A single unlucky addition still costs O(<i>n</i>), but the average over a long run is O(1). This is called <dfn>amortized</dfn> O(1). Java’s <code>ArrayList</code> uses the same idea and grows by about half its size each time.</p>
+</details>
+
+<p>Resizing isn’t the only problem. To insert at the front of an array, every other element has to shift over by one. Removing from the front shifts them all back. Both are O(<i>n</i>), even when there is plenty of room.</p>
+
+<div class="check" id="q-addr">
+<p>An array of <code>long</code> values starts at address 5000. A <code>long</code> takes 8 bytes. Where is <code>a[6]</code>?</p>
+<ol>
+  <li data-why="That skips 6 bytes. Each element is 8 bytes wide, so the index has to be multiplied by 8.">5006</li>
+  <li data-why="That is a[5]. Index 6 means skipping six whole elements.">5040</li>
+  <li data-right data-why="5000 + 6 × 8 = 5048.">5048</li>
+</ol></div>
+</section>
+
+<!-- ================================================================== 2.2 -->
+<section id="partial">
+<h2><span>2.2</span> Arrays that don’t move</h2>
+
+<p>Can we keep the array and avoid the copying? Sometimes. Two tricks help, and both come back in Chapter 3.</p>
+
+<h3>Partially filled arrays</h3>
+<p>Decide on a fixed size up front, called the <dfn>capacity</dfn>, and don’t insist on using all of it. An <code>end</code> index remembers where the used part stops. Adding an element means writing one value and moving <code>end</code>, which is O(1), and nothing is ever copied. The cost is a hard limit: once the array is full, it’s full.</p>
+
+<h3>Wrapping around</h3>
+<p>Suppose items leave from the front and new ones arrive at the back, like a line of people. Shifting everybody forward after each departure would be O(<i>n</i>). Instead, let the line drift: keep a <code>start</code> index as well, and when the end of the array is reached, wrap around to index 0 and reuse the empty slots there. This is often called a <dfn>circular array</dfn>.</p>
+<p>It looks as if finding “the fourth person in line” would now need a loop. It doesn’t. If the first item has logical index 0:</p>
+<p class="eq">actual index = (logical index + start) % capacity</p>
+
+<figure class="lab" id="lab-ring">
+  <figcaption><b>Interactive 2.3</b> An array that wraps</figcaption>
+  <p class="fallback">This interactive needs JavaScript.</p>
+</figure>
+
+<p>These are good solutions when you know the capacity in advance. To get rid of the limit altogether, we have to give up on keeping everything in one block.</p>
+
+<div class="check" id="q-wrap">
+<p>A circular array has capacity 10 and <code>start</code> is 7. Where is the item with logical index 5?</p>
+<ol>
+  <li data-why="There is no index 12 in an array of capacity 10. The % brings it back into range.">Index 12</li>
+  <li data-right data-why="(5 + 7) % 10 = 12 % 10 = 2.">Index 2</li>
+  <li data-why="That ignores start. Logical index 0 is at index 7, not 0.">Index 5</li>
+</ol></div>
+</section>
+
+<!-- ================================================================== 2.3 -->
+<section id="nodes">
+<h2><span>2.3</span> A chain of nodes</h2>
+
+<p>In Java, a variable of a class type doesn’t hold the object itself. It holds a <dfn>reference</dfn>, which says where the object is, or <code>null</code>, which says there is none. The same is true of an object’s fields. So what happens if a class has a field of its own type?</p>
+<pre class="java">
+class Book {
+    String name;
+    Book sequel;    // a reference to another Book, or null
+}
+</pre>
+<p><i>The Fellowship of the Ring</i> refers to <i>The Two Towers</i>, which refers to <i>The Return of the King</i>, whose sequel is <code>null</code>. Hold on to the first book, and you can get to all of them by following references. That is the whole idea of a linked list.</p>
+
+<p>To store anything we like, we replace the book by a <dfn>node</dfn>. A node has two parts: some data, and a link to the next node.</p>
+<pre class="java">
+class Node {
+    String data;
+    Node next;
+
+    Node(String data) {
+        this.data = data;    // next starts out as null
+    }
+
+    Node(String data, Node next) {
+        this.data = data;
+        this.next = next;
+    }
+}
+</pre>
+<p>A <dfn>linked list</dfn> is a chain of these nodes. The first one is called the <dfn>head</dfn>, and the last one, whose <code>next</code> is <code>null</code>, is called the <dfn>tail</dfn>. The nodes can be anywhere in memory. Nothing needs to be contiguous, so nothing ever needs to be copied to make room.</p>
+
+<h3>Building one by hand</h3>
+<p>Here are three ways to build the same list. Step through each one and watch the objects appear and connect. An arrow that has just changed is drawn in orange.</p>
+
+<figure class="lab" id="lab-build">
+  <figcaption><b>Interactive 2.4</b> Build a chain</figcaption>
+  <p class="fallback">This interactive needs JavaScript.</p>
+</figure>
+
+<p>The last version is often squeezed into a single statement, which Java evaluates from the inside out:</p>
+<pre class="java">
+Node list = new Node("Rat",
+                new Node("Owl",
+                    new Node("Cat")));
+</pre>
+<p>All of them work, and all of them get tiring after a few nodes. Imagine reaching the tenth node with <code>list.next.next.next</code> and so on. We need a loop that can walk a list of any length.</p>
+
+<details class="aside"><summary>What if I want to store something other than text?</summary>
+<p>Change the type of <code>data</code>. From here on we use <code>int</code>, because numbers make small pictures. In real Java programs you would write the class once for every type, as a generic: <code>class Node&lt;T&gt; { T data; Node&lt;T&gt; next; }</code>. The links work in exactly the same way.</p>
+</details>
+
+<div class="check" id="q-ref">
+<p>After this code runs, what is <code>a.data</code>?</p>
+<pre class="java">
+Node a = new Node("Rat");
+Node b = a;
+b.data = "Owl";
+</pre>
+<ol>
+  <li data-why="That would be true if b were a separate copy. The line Node b = a copies the reference, not the object.">Rat</li>
+  <li data-right data-why="Only one node was created. a and b both refer to it, so a change made through b is visible through a.">Owl</li>
+  <li data-why="a was given a node on the first line and never changed.">Nothing, because <code>a</code> is <code>null</code></li>
+</ol></div>
+</section>
+
+<!-- ================================================================== 2.4 -->
+<section id="traverse">
+<h2><span>2.4</span> Walking the list</h2>
+
+<p>With an array, you can calculate where element 50 is. With a linked list you can’t. The only thing that knows where a node lives is the link in the node before it. To reach a node, you start at the head and follow the links, one <dfn>hop</dfn> at a time. This is called <dfn>traversing</dfn> the list.</p>
+<p>The pattern is worth memorizing, since most linked list code is a variation of it. Use a variable, usually called <code>current</code>. Start it at the head, do something with the node, hop to the next one, and stop when <code>current</code> becomes <code>null</code>.</p>
+<p>Run it both ways. The second version saves a variable by moving <code>head</code> itself. Watch what that costs.</p>
+
+<figure class="lab" id="lab-walk">
+  <figcaption><b>Interactive 2.5</b> Follow the links</figcaption>
+  <p class="fallback">This interactive needs JavaScript.</p>
+</figure>
+
+<p>A node that nothing refers to is gone for good. There is no way to get back to it, because its address isn’t written down anywhere. Java’s <dfn>garbage collector</dfn> notices this and reclaims the memory. So the first rule of linked lists is: <b>never let go of a node before something else holds on to it.</b></p>
+
+<div class="check" id="q-loop">
+<p>What goes wrong if the loop condition is <code>while (current.next != null)</code> instead of <code>while (current != null)</code>?</p>
+<ol>
+  <li data-why="current never becomes null here, because the loop stops one node earlier.">It always ends with a NullPointerException</li>
+  <li data-right data-why="When current is the last node, current.next is null, so the loop stops before printing it. On an empty list it is even worse: current is null, and current.next crashes. This condition is useful when you want to stop at the last node, as in section 2.6.">The last value isn’t printed</li>
+  <li data-why="Each pass still moves one node closer to the end, so the loop does finish.">It never stops</li>
+</ol></div>
+</section>
+
+<!-- ================================================================== 2.5 -->
+<section id="rewire">
+<h2><span>2.5</span> Adding and removing</h2>
+
+<p>This is where linked lists earn their place. Adding or removing a node means changing one or two links. No shifting and no copying, so it is O(1), as long as you are already holding the right spot. The catch is that the links have to change <b>in the right order</b>.</p>
+
+<p>In each case below, <code>add</code> is the new node.</p>
+<dl class="rules twos">
+  <div><dt>At the head</dt><dd>Point the new node at the current head. Then move <code>head</code> to the new node.</dd></div>
+  <div><dt>In the middle</dt><dd><code>prev</code> is the node just before the gap. Point the new node at whatever comes after <code>prev</code>. Then point <code>prev</code> at the new node.</dd></div>
+  <div><dt>At the tail</dt><dd>Point the last node at the new node. If you keep a <code>tail</code> variable, move it as well.</dd></div>
+  <div><dt>Removing the head</dt><dd>Save the old head in <code>result</code>. Move <code>head</code> to the second node. Then cut the old head’s link to the list.</dd></div>
+</dl>
+<p>Reading about it isn’t enough, so do it yourself. Click statements to run them, one by one. Try the wrong order too, and see what happens to the rest of the list.</p>
+
+<figure class="lab" id="lab-rewire">
+  <figcaption><b>Interactive 2.6</b> Rewire the list</figcaption>
+  <p class="fallback">This interactive needs JavaScript.</p>
+</figure>
+
+<p>Here are the two you will use the most:</p>
+<pre class="java">
+// add at the head
+add.next = head;
+head = add;
+
+// add in the middle, right after prev
+add.next = prev.next;
+prev.next = add;
+</pre>
+<p>In both, the new node takes hold of the rest of the list <em>first</em>. Only then does the list let go. If you swap the two lines when adding in the middle, <code>prev.next</code> already points at <code>add</code>, so <code>add.next = prev.next</code> makes the new node point at itself. The rest of the list is lost, and any loop that walks the list will go around forever.</p>
+
+<div class="check" id="q-middle">
+<p>Why does removing a node from the <em>middle</em> of a singly linked list need a reference to the node before it?</p>
+<ol>
+  <li data-right data-why="To skip a node, you write prev.next = prev.next.next. The link that has to change lives in the previous node, and there is no way to go backward to find it.">Because the link that has to change is stored in the previous node</li>
+  <li data-why="Nothing moves in memory. Only links change.">Because the nodes after it have to shift over</li>
+  <li data-why="Java never needs to be told that. The garbage collector reclaims the node once nothing refers to it.">Because Java can’t free the node otherwise</li>
+</ol></div>
+</section>
+
+<!-- ================================================================== 2.6 -->
+<section id="tail">
+<h2><span>2.6</span> Keeping a tail</h2>
+
+<p>Suppose all you have is <code>head</code>, and you want to add at the end. You have to find the end first:</p>
+<pre class="java">
+Node current = head;
+while (current.next != null) {
+    current = current.next;
+}
+// current is now the last node
+current.next = add;
+</pre>
+<p>That is a walk along the whole list to change a single link: O(<i>n</i>). If we keep a second variable, <code>tail</code>, that always refers to the last node, the walk disappears:</p>
+<pre class="java">
+tail.next = add;
+tail = add;
+</pre>
+<p>Two statements, O(1). How much does it matter? For one addition, a little. For building a whole list, a lot. Both programs below build a list by adding every node at the end, and the page counts how many times each one hops from node to node or links a new one.</p>
+
+<figure class="lab" id="lab-race">
+  <figcaption><b>Interactive 2.7</b> Building a list, with and without a tail</figcaption>
+  <p class="fallback">This interactive needs JavaScript.</p>
+</figure>
+
+<h3>What a tail can’t do</h3>
+<p>Now remove the <em>last</em> node. We can get to it at once through <code>tail</code>. But the second-to-last node has to become the new tail, and its <code>next</code> has to become <code>null</code>. How do we get to it? The links only go forward, so we are back to walking from the head:</p>
+<pre class="java">
+Node current = head;
+while (current.next != tail) {
+    current = current.next;
+}
+// current is the second-to-last node
+Node result = tail;
+current.next = null;
+tail = current;
+</pre>
+<p>So removing the last node of a singly linked list is O(<i>n</i>), even with a tail. (This code also assumes there are at least two nodes. We will deal with the short lists in section 2.8.)</p>
+
+<div class="check" id="q-tail">
+<p>A singly linked list keeps both <code>head</code> and <code>tail</code>. Which operation is still O(<i>n</i>)?</p>
+<ol>
+  <li data-why="That needs only head: point the new node at it, then move head.">Adding at the front</li>
+  <li data-why="With a tail this is two statements.">Adding at the end</li>
+  <li data-why="Moving head to head.next is enough.">Removing the first node</li>
+  <li data-right data-why="The new tail is the node before the old one, and the only way to reach it is to walk from the head.">Removing the last node</li>
+</ol></div>
+</section>
+
+<!-- ================================================================== 2.7 -->
+<section id="doubly">
+<h2><span>2.7</span> Doubly linked lists</h2>
+
+<p>The trouble with removing the tail is that a singly linked list is a one-way street. A <dfn>doubly linked list</dfn> makes it two-way: each node has a link to the next node and another one to the previous node.</p>
+<pre class="java">
+class Node {
+    int data;
+    Node prev;
+    Node next;
+}
+</pre>
+<p>The head has no previous node, so its <code>prev</code> is <code>null</code>. The tail has no next node, so its <code>next</code> is <code>null</code>. Now removing the last node is easy, because the new tail is simply <code>tail.prev</code>.</p>
+
+<p>The price is bookkeeping. Every change now touches links in both directions, and <b>both sides have to agree</b>: if A’s <code>next</code> is B, then B’s <code>prev</code> must be A. Try these yourself. Before you click, picture every arrow that has to change.</p>
+
+<figure class="lab" id="lab-rewire2">
+  <figcaption><b>Interactive 2.8</b> Rewire in both directions</figcaption>
+  <p class="fallback">This interactive needs JavaScript.</p>
+</figure>
+
+<p>Look at the symmetry. Adding at the tail is the same as adding at the head with <code>next</code> and <code>prev</code> swapped, and <code>head</code> and <code>tail</code> swapped. The same goes for removing. If you know one side, you know the other:</p>
+<div class="scroll"><table>
+<thead><tr><th></th><th>At the head</th><th>At the tail</th></tr></thead>
+<tbody>
+<tr><td><b>Add</b></td><td><code>add.next = head;</code><br><code>head.prev = add;</code><br><code>head = add;</code></td><td><code>add.prev = tail;</code><br><code>tail.next = add;</code><br><code>tail = add;</code></td></tr>
+<tr><td><b>Remove</b></td><td><code>result = head;</code><br><code>head = head.next;</code><br><code>head.prev = null;</code><br><code>result.next = null;</code></td><td><code>result = tail;</code><br><code>tail = tail.prev;</code><br><code>tail.next = null;</code><br><code>result.prev = null;</code></td></tr>
+</tbody></table></div>
+<p>One warning: these lines assume the list is long enough. In an empty list, <code>head</code> is <code>null</code> and <code>head.prev = add</code> crashes. Removing the only node makes <code>head</code> become <code>null</code>, and then <code>head.prev = null</code> crashes. That brings us to the next section.</p>
+
+<div class="check" id="q-doubly">
+<p>What does a doubly linked list give you over a singly linked list that also keeps a tail?</p>
+<ol>
+  <li data-why="It still has to follow links. Starting from the closer end saves at most half the hops, so it stays O(n).">O(1) access to any position</li>
+  <li data-right data-why="tail.prev is the new tail, so no walk is needed. More generally, you can remove any node you are holding without searching for the one before it.">Removing the last node in O(1)</li>
+  <li data-why="It uses more: two links in every node instead of one.">Less memory per node</li>
+</ol></div>
+</section>
+
+<!-- ================================================================== 2.8 -->
+<section id="class">
+<h2><span>2.8</span> A LinkedList class</h2>
+
+<p>So far, <code>head</code> and <code>tail</code> have been loose variables that we have to remember to update together. It is safer to put them in a class and let its methods do the bookkeeping:</p>
+<pre class="java">
+class LinkedList {
+    Node head;
+    Node tail;
+}
+</pre>
+<p>A method can’t assume anything about the list it is called on, so each one has to handle the <dfn>edge cases</dfn>. For linked lists they are nearly always the same three:</p>
+<dl class="four">
+  <div><dt>No nodes</dt><dd><code>head</code> and <code>tail</code> are both <code>null</code>. Adding has to set both. Removing has nothing to give back.</dd></div>
+  <div><dt>One node</dt><dd><code>head</code> and <code>tail</code> refer to the same node. Removing it has to set both to <code>null</code>.</dd></div>
+  <div><dt>Two or more nodes</dt><dd>The general case, and the only one most people test.</dd></div>
+</dl>
+<p>Here is the class in action. Every button calls a method on a real list, and you can step through what the method does. Start with the empty list and see which branch runs. The code is yours to edit. Break it, fix it, or add a method of your own, and it gets its own button.</p>
+
+<figure class="lab wide" id="lab-workshop">
+  <figcaption><b>Interactive 2.9</b> The list workshop</figcaption>
+  <p class="fallback">This interactive needs JavaScript.</p>
+</figure>
+
+<div class="check" id="q-edge">
+<p>Someone deletes the line <code>if (head == null) tail = null;</code> from <code>removeHead</code>. When does the list break?</p>
+<ol>
+  <li data-why="Most calls still work, which is what makes this bug easy to miss.">On every call</li>
+  <li data-why="That case returns before reaching the line.">When the list is already empty</li>
+  <li data-right data-why="head becomes null, but tail still refers to the node that was removed. The list looks empty from one end and not from the other. You can try it in the workshop.">When the last remaining node is removed</li>
+</ol></div>
+</section>
+
+<!-- ================================================================== 2.9 -->
+<section id="costs">
+<h2><span>2.9</span> What does it cost?</h2>
+
+<p>Let’s put arrays and linked lists side by side. For both kinds of linked list, we assume that a tail is kept.</p>
+<div class="scroll"><table class="tour roomy">
+<thead><tr><th>Operation</th><th>Dynamic array</th><th>Singly linked</th><th>Doubly linked</th></tr></thead>
+<tbody>
+<tr><td><b>Read item number i</b></td><td>O(1)</td><td>O(n)</td><td>O(n)</td></tr>
+<tr><td><b>Search for a value</b></td><td>O(n)</td><td>O(n)</td><td>O(n)</td></tr>
+<tr><td><b>Insert at position i</b></td><td>O(n), to shift</td><td>O(n), to get there</td><td>O(n), to get there</td></tr>
+<tr><td><b>Add first</b></td><td>O(n)</td><td>O(1)</td><td>O(1)</td></tr>
+<tr><td><b>Add last</b></td><td>O(n) when it must grow</td><td>O(1)</td><td>O(1)</td></tr>
+<tr><td><b>Remove first</b></td><td>O(n)</td><td>O(1)</td><td>O(1)</td></tr>
+<tr><td><b>Remove last</b></td><td>O(n) if it shrinks each time</td><td>O(n)</td><td>O(1)</td></tr>
+<tr><td><b>Auxiliary storage</b></td><td>O(1)</td><td>O(n), one link per node</td><td>O(n), two links per node</td></tr>
+</tbody></table></div>
+
+<p>A dynamic array that keeps spare room does better at its end. If it doubles when it is full and doesn’t shrink, adding last is amortized O(1), as you saw in Interactive 2.2, and removing last is O(1).</p>
+<p>The rows about position <i>i</i> deserve a second look. Changing the links takes O(1). Getting to the right place takes O(<i>n</i>). If your program is already standing at the right node, a linked list is hard to beat. If it has to search first, much of the advantage is gone.</p>
+
+<h3>The loop that hides a loop</h3>
+<p>Suppose our class has a method <code>get(i)</code> that returns the value at position <i>i</i>. This innocent code adds up a list:</p>
+<pre class="java">
+for (int i = 0; i &lt; n; i++) {
+    total += list.get(i);
+}
+</pre>
+<p>With an array, it would be O(<i>n</i>). With a linked list, every <code>get(i)</code> starts again at the head and makes <i>i</i> hops. The total is 0 + 1 + 2 + … + (<i>n</i> − 1), and you know from Chapter 1 where that leads: O(<i>n</i>²). Keeping our place between steps fixes it.</p>
+
+<figure class="lab" id="lab-get">
+  <figcaption><b>Interactive 2.10</b> Two ways to add up a list</figcaption>
+  <p class="fallback">This interactive needs JavaScript.</p>
+</figure>
+
+<p>Users of your class shouldn’t have to know about nodes to avoid this trap. That is why Java and other major languages have <dfn>iterators</dfn>. An iterator is a small object that remembers the current position, so moving on to the next item takes one hop. Java’s for-each loop uses one behind the scenes, so <code>for (int x : list)</code> goes through a whole <code>java.util.LinkedList</code> in O(<i>n</i>).</p>
+
+<div class="check" id="q-choose">
+<p>A music player keeps a queue of songs. Songs are added at the end, played from the front and removed. Nobody jumps to song number <i>i</i>. Which structure fits?</p>
+<ol>
+  <li data-right data-why="Adding last and removing first are both O(1), and those are the only two operations it needs. A circular array would also do well if the length of the queue has a known limit.">A singly linked list with a tail</li>
+  <li data-why="Adding last would take a walk along the whole list.">A singly linked list without a tail</li>
+  <li data-why="Every song that finishes would shift all the others: O(n) each time.">A dynamic array that removes from index 0</li>
+</ol></div>
+</section>
+
+<!-- ================================================================== 2.10 -->
+<section id="review">
+<h2><span>2.10</span> Review and practice</h2>
+
+<h3>The chapter in eight sentences</h3>
+<ul class="recap">
+  <li>An array is one contiguous block, so <code>a[i]</code> is calculated, not searched for, in O(1).</li>
+  <li>Growing an array means copying it to a new block, which is O(<i>n</i>).</li>
+  <li>A linked list is a chain of nodes, each holding data and a link to the next node.</li>
+  <li>Reaching a node means following links from the head, which is O(<i>n</i>).</li>
+  <li>Adding or removing at a spot you already hold only changes a few links, which is O(1).</li>
+  <li>Take hold of the rest of the list before you let go of it, or it is lost.</li>
+  <li>A tail makes adding at the end O(1), and links in both directions make removing at the end O(1).</li>
+  <li>Test every list method with no nodes, with one node and with several.</li>
+</ul>
+
+<h3>Write it yourself</h3>
+<p>You have read enough linked list code. Now write some. Each task gives you a class with an empty method and checks your code on several lists, including the short ones. When a check fails, the picture shows what your list looks like.</p>
+
+<figure class="lab wide" id="lab-write">
+  <figcaption><b>Interactive 2.11</b> Four methods to write</figcaption>
+  <p class="fallback">This interactive needs JavaScript.</p>
+</figure>
+
+<h3>Practice problems</h3>
+<p>Try each one on paper before you open the solution. Drawing boxes and arrows helps more than anything else.</p>
+
+<ol class="problems">
+<li><p>An array of <code>int</code> values starts at address 1000, and each <code>int</code> takes 4 bytes. What is the address of <code>a[25]</code>? Which element is at address 1036?</p>
+<details><summary>Solution</summary><p><code>a[25]</code> is at 1000 + 25 × 4 = 1100. Address 1036 is 36 bytes from the start, and 36 / 4 = 9, so it holds <code>a[9]</code>.</p></details></li>
+
+<li><p>A dynamic array starts with room for 1 element and doubles whenever it is full. How many elements are copied in total while adding 9 elements?</p>
+<details><summary>Solution</summary><p>It grows when it holds 1, 2, 4 and 8 elements, and copies that many each time: 1 + 2 + 4 + 8 = 15.</p></details></li>
+
+<li><p>A circular array has capacity 8, <code>start</code> is 6 and it holds 5 items. Which indexes are in use? At which index does the next item go?</p>
+<details><summary>Solution</summary><p>The items are at 6, 7, 0, 1 and 2. The next one has logical index 5, so it goes to (5 + 6) % 8 = 3.</p></details></li>
+
+<li><p>Draw the list after this code runs. What does it hold, from the head on?</p>
+<pre class="java">
+Node head = new Node(1);
+head.next = new Node(2);
+Node x = new Node(3);
+x.next = head.next;
+head.next = x;
+head = head.next;
+</pre>
+<details><summary>Solution</summary><p>After the fifth line the list is 1, 3, 2. The last line moves <code>head</code> to the second node, so the list is now 3, 2. The node with 1 is unreachable.</p></details></li>
+
+<li><p>Write the statement that removes the node right after <code>prev</code> from a singly linked list. When does it crash?</p>
+<details><summary>Solution</summary><p><code>prev.next = prev.next.next;</code> It crashes if <code>prev</code> is the last node, because <code>prev.next</code> is <code>null</code>. (If a <code>tail</code> is kept and the removed node was the tail, <code>tail</code> must also move to <code>prev</code>.)</p></details></li>
+
+<li><p>In a doubly linked list, <code>x</code> refers to a node that is neither the head nor the tail. Remove it, without a loop.</p>
+<details><summary>Solution</summary><p><code>x.prev.next = x.next;</code> and <code>x.next.prev = x.prev;</code> The two neighbors now point at each other and skip <code>x</code>. That is O(1), which a singly linked list can’t match.</p></details></li>
+
+<li><p>What does this method return, in plain words? What is its Big-O?</p>
+<pre class="java">
+int mystery() {
+    int m = head.data;
+    Node c = head.next;
+    while (c != null) {
+        if (c.data &gt; m) m = c.data;
+        c = c.next;
+    }
+    return m;
+}
+</pre>
+<details><summary>Solution</summary><p>The largest value in the list, in O(<i>n</i>). It is the <code>max</code> method from Chapter 1, walking links instead of indexes. It crashes on an empty list.</p></details></li>
+
+<li><p>A singly linked list has a <code>tail</code>. Someone adds a node at the head of an <em>empty</em> list using only <code>add.next = head; head = add;</code>. What is wrong afterward?</p>
+<details><summary>Solution</summary><p><code>tail</code> is still <code>null</code>, although the list has one node. The next attempt to add at the end runs <code>tail.next = add</code> and crashes.</p></details></li>
+
+<li><p>How much memory goes to links in a doubly linked list of one million <code>int</code> values, if a reference takes 8 bytes? Compare it with the data itself.</p>
+<details><summary>Solution</summary><p>Two links per node is 16 bytes, so about 16 million bytes for the links. The data is 4 bytes per node, about 4 million bytes. The links take four times as much memory as the numbers. (Java also adds some bytes for every object.)</p></details></li>
+
+<li><p>You are given the head of a singly linked list, and you suspect that its links go around in a circle somewhere. How could you find out, using only two extra variables?</p>
+<details><summary>Solution</summary><p>Send two walkers from the head. One moves one hop at a time and the other moves two. If there is no circle, the fast one reaches <code>null</code>. If there is, both end up going around it, the fast one gains one node per step, and at some point they stand on the same node. This takes O(<i>n</i>) time and O(1) extra space.</p></details></li>
+</ol>
+</section>
+
+<nav class="next" aria-label="Chapters"><a href="chapter-01.html">Previous: Chapter 1, Algorithm Analysis</a><a href="index.html">All chapters</a><a href="chapter-03.html">Next: Chapter 3, Stacks &amp; Queues</a></nav>
+</main>
+</div>
+
+<script src="js/java.js"></script>
+<script src="js/widgets.js"></script>
+<script src="js/memory.js"></script>
+<script src="js/chapter-02.js"></script>
+</body>
+</html>

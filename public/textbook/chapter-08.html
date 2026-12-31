@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chapter 8: Trees</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;600&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&display=swap">
+<link rel="stylesheet" href="css/book.css">
+</head>
+<body>
+<a class="skip" href="#words">Skip to the text</a>
+<header class="opener">
+  <nav class="top" aria-label="Book"><a href="index.html">Data Structures and Algorithm Analysis</a><span>An interactive textbook</span></nav>
+  <div class="openergrid">
+    <div>
+      <p class="chapno">Chapter 8</p>
+      <h1>Trees</h1>
+      <p class="lead">A list has one way to go: forward. But folders contain folders, families branch out, and a sentence has parts that have parts. This chapter introduces the structure for all of them. With recursion, most of its code is only a few lines long.</p>
+    </div>
+    <div id="opener" class="curves chainart" role="img" aria-label="A tree with one node at the top, two nodes below it and four below those. A path from the top to one of the lowest nodes is filled."></div>
+  </div>
+</header>
+
+<div class="shell">
+<details id="menu" open>
+  <summary>In this chapter</summary>
+  <nav id="toc" aria-label="Sections of this chapter">
+    <a href="#words"><b>8.1</b> Tree words</a>
+    <a href="#recursive"><b>8.2</b> Trees in trees</a>
+    <a href="#depth"><b>8.3</b> Depth-first</a>
+    <a href="#breadth"><b>8.4</b> Breadth-first</a>
+    <a href="#binary"><b>8.5</b> Binary trees</a>
+    <a href="#three"><b>8.6</b> Three orders</a>
+    <a href="#expressions"><b>8.7</b> Expression trees</a>
+    <a href="#review"><b>8.8</b> Review and practice</a>
+  </nav>
+</details>
+
+<main>
+
+<!-- ================================================================== 8.1 -->
+<section id="words">
+<h2><span>8.1</span> A family of nodes</h2>
+
+<p>A folder on your computer can contain files and other folders, and those can contain more. A company has departments, and the departments have teams. Structures like these are hierarchies, and the data structure for them is the <dfn>tree</dfn>.</p>
+<p>A tree consists of nodes, like a linked list. But a node can have links to <i>several</i> other nodes, its <dfn>children</dfn>. It is their <dfn>parent</dfn>. Every node has exactly one parent, except the one at the very top, which has none. That one is the <dfn>root</dfn>. (Computer scientists draw their trees upside down.)</p>
+<p>Trees borrow most of their words from families and from nature. Click any node, and see what the words mean for it.</p>
+
+<figure class="lab" id="lab-words">
+  <figcaption><b>Interactive 8.1</b> What is what?</figcaption>
+  <p class="fallback">This interactive needs JavaScript.</p>
+</figure>
+
+<dl class="rules">
+  <div><dt>Leaf and internal node</dt><dd>A <dfn>leaf</dfn> has no children. Every other node is an <dfn>internal node</dfn>.</dd></div>
+  <div><dt>Ancestors and descendants</dt><dd>The <dfn>ancestors</dfn> are the parent, its parent, and so on up to the root. The <dfn>descendants</dfn> are the children, their children, and so on.</dd></div>
+  <div><dt>Depth of a node</dt><dd>The number of links from the root down to the node. The root has depth 0.</dd></div>
+  <div><dt>Height of a tree</dt><dd>The depth of its deepest node. A tree with only a root has height 0.</dd></div>
+  <div><dt>Size of a tree</dt><dd>The number of its nodes.</dd></div>
+  <div><dt>Branching factor</dt><dd>The largest number of children that a node may have.</dd></div>
+</dl>
+<p>One rule holds in every tree: there is exactly one path from the root to each node. If a node had two parents, or if a link led back up, it would not be a tree any more, but a graph (Chapter 13).</p>
+
+<div class="check" id="q-words">
+<p>A tree has nodes on 4 levels, including the root. What is its height?</p>
+<ol>
+  <li data-why="Height counts the links on the longest way down, not the levels.">4</li>
+  <li data-right data-why="The root has depth 0, and the lowest level has depth 3.">3</li>
+  <li data-why="The height only depends on the deepest node.">It depends on the number of nodes</li>
+</ol></div>
+</section>
+
+<!-- ================================================================== 8.2 -->
+<section id="recursive">
+<h2><span>8.2</span> A tree made of trees</h2>
+
+<p>Cover the root of a tree with your hand. What you still see is a number of smaller trees, one for each child. They are called <dfn>subtrees</dfn>. And each of them is again a root with even smaller trees below it.</p>
+<p>So a tree can be defined with itself: <i>a tree is a node with a list of trees</i>. That is a recursive definition, and it makes the code recursive as well. In Java, a node for a general tree looks like this:</p>
+<pre class="java">
+class Node {
+    String value;
+    Node[] children;
+}
+</pre>
+<p>How many nodes does a tree have? One for the root, plus the sizes of all its subtrees. And its height? One more than the height of its tallest subtree. You don’t have to think about the levels further down, since the recursive calls take care of them. Build a tree of your own, and let these methods run on it.</p>
+
+<figure class="lab" id="lab-build">
+  <figcaption><b>Interactive 8.2</b> Build a tree</figcaption>
+  <p class="fallback">This interactive needs JavaScript.</p>
+</figure>
+
+
+<figure class="lab" id="lab-sizes">
+  <figcaption><b>Interactive 8.3</b> Size and height, step by step</figcaption>
+  <p class="fallback">This interactive needs JavaScript.</p>
+</figure>
+
+<p>There is no line for the base case. It is hidden in the loop: a leaf has no children, so the loop does nothing, and no further call is made.</p>
+<p>Each node is visited once, so both methods take O(<i>n</i>). A list is linear, with one way through it. In a tree, we have to choose how to walk. That is the next question.</p>
+
+<div class="check" id="q-recursive">
+<p>What does <code>height()</code> return for a leaf?</p>
+<ol>
+  <li data-why="Counting links, there is nothing below a leaf.">1</li>
+  <li data-right data-why="The loop over the children doesn’t run, so the start value is returned.">0</li>
+  <li data-why="The array is empty, not null, and a loop over an empty array simply does nothing.">An error, because it has no children</li>
+</ol></div>
+</section>
+
+<!-- ================================================================== 8.3 -->
+<section id="depth">
+<h2><span>8.3</span> Going deep first</h2>
+
+<p>Visiting every node of a tree is called a <dfn>traversal</dfn>. The recursive way goes as deep as possible before it turns around. This is a <dfn>depth-first traversal</dfn>.</p>
+<p>Imagine walking around the outside of the tree, always with your left hand on it, like in a maze. You go down the first branch, around the leaves, and back up. You pass by every node several times: on the way down, and each time you come back from a child. When do you actually do something with the node?</p>
+<dl class="rules">
+  <div><dt>Preorder</dt><dd>Visit the node <i>before</i> its children, when you see it for the first time.</dd></div>
+  <div><dt>Postorder</dt><dd>Visit the node <i>after</i> its children, when you see it for the last time.</dd></div>
+</dl>
+
+<figure class="lab" id="lab-tour">
+  <figcaption><b>Interactive 8.4</b> Walk around the tree</figcaption>
+  <p class="fallback">This interactive needs JavaScript.</p>
+</figure>
+
+<p>The code for both is almost the same. Only the position of one line differs.</p>
+<pre class="java">
+void preorder() {
+    System.out.print(value + " ");
+    for (Node child : children) child.preorder();
+}
+
+void postorder() {
+    for (Node child : children) child.postorder();
+    System.out.print(value + " ");
+}
+</pre>
+<p>Which one do you need? Ask what a node has to know. Printing a table of contents needs <i>preorder</i>, because a chapter’s title comes before its sections. Computing how much space a folder takes needs <i>postorder</i>, because first you have to know the sizes of everything in it.</p>
+
+<div class="check" id="q-depth">
+<p>You want to delete a folder with everything in it. But a folder can only be deleted when it is empty. Which order do you need?</p>
+<ol>
+  <li data-why="Then you would try to delete the folder first, while it is still full.">Preorder</li>
+  <li data-right data-why="The contents are deleted first, and the folder itself last.">Postorder</li>
+  <li data-why="The order makes all the difference here.">Either one works</li>
+</ol></div>
+</section>
+
+<!-- ================================================================== 8.4 -->
+<section id="breadth">
+<h2><span>8.4</span> Level by level</h2>
+
+<p>The other way to walk is level by level: first the root, then all its children, then all grandchildren. This is the <dfn>breadth-first traversal</dfn>. It is what you want when the nodes closest to the root matter most.</p>
+<p>Recursion is of no help here, because the walk jumps between branches that are far apart. We need a list of the nodes that we have seen but not visited yet. Whoever was seen first is visited first. That is a queue!</p>
+
+<figure class="lab" id="lab-levels">
+  <figcaption><b>Interactive 8.5</b> A queue makes it go level by level</figcaption>
+  <p class="fallback">This interactive needs JavaScript.</p>
+</figure>
+
+<p>Now replace the queue by a stack, and the walk goes deep first again. The recursive version uses a stack as well, namely the call stack. So depth-first and breadth-first differ in just one thing: which of the waiting nodes is next.</p>
+<p>Time to try it yourself. Click the nodes in the order in which they are visited.</p>
+
+<figure class="lab" id="lab-order">
+  <figcaption><b>Interactive 8.6</b> Test yourself</figcaption>
+  <p class="fallback">This interactive needs JavaScript.</p>
+</figure>
+
+
+<div class="check" id="q-breadth">
+<p>In a tree with a million nodes and a height of 20, which traversal needs more memory?</p>
+<ol>
+  <li data-why="The call stack only holds the path from the root to the current node, so about 20 calls.">Depth-first</li>
+  <li data-right data-why="The queue holds a whole level at a time, and the lowest levels of such a tree contain hundreds of thousands of nodes.">Breadth-first, in most cases</li>
+  <li data-why="They visit the same nodes, but they have to remember very different things.">Both need the same</li>
+</ol></div>
+</section>
+
+<!-- ================================================================== 8.5 -->
+<section id="binary">
+<h2><span>8.5</span> Two children at most</h2>
+
+<p>The most useful trees in computer science are very simple. In a <dfn>binary tree</dfn>, every node has at most two children, and they have names: the <dfn>left child</dfn> and the <dfn>right child</dfn>. Now there is no need for an array of children. Two links are enough.</p>
+<pre class="java">
+class Node {
+    int value;
+    Node left;
+    Node right;
+}
+</pre>
+<p>If there is no left child, <code>left</code> is <code>null</code>. An only child is still either a left or a right child, and these are two different trees.</p>
+<p>What can such a tree look like? Add some nodes and watch the numbers.</p>
+
+<figure class="lab" id="lab-shapes">
+  <figcaption><b>Interactive 8.7</b> Grow a binary tree</figcaption>
+  <p class="fallback">This interactive needs JavaScript.</p>
+</figure>
+
+<p>A tree in which every internal node has exactly two children is called <dfn>full</dfn>. If, in addition, all leaves are on the same level, it is <dfn>perfect</dfn>. A perfect tree of height <i>h</i> has 1 + 2 + 4 + … + 2<sup>h</sup> = 2<sup>h+1</sup> − 1 nodes. At the other end is the <i>degenerate</i> tree, where every node has only one child. It is nothing but a linked list.</p>
+
+<h3>Height matters</h3>
+<p>Most algorithms on trees walk from the root down to a leaf. So their time depends on the height, and the height can be anything between two extremes:</p>
+<p class="eq">log₂(<i>n</i> + 1) − 1 ≤ <i>h</i> ≤ <i>n</i> − 1</p>
+
+<figure class="lab" id="lab-heights">
+  <figcaption><b>Interactive 8.8</b> How flat can a tree be?</figcaption>
+  <p class="fallback">This interactive needs JavaScript.</p>
+</figure>
+
+<p>This is the most important fact of the chapter: <b>a binary tree with a million nodes can have a height of only 19</b>. You can reach every one of them in at most 19 steps. The next three chapters are about making use of this.</p>
+<p>For full binary trees, there are more neat rules. With <i>i</i> internal nodes, there are <i>i</i> + 1 leaves, so 2<i>i</i> + 1 nodes in total. You can check them in the lab above.</p>
+
+<div class="check" id="q-binary">
+<p>How many nodes does a perfect binary tree of height 3 have?</p>
+<ol>
+  <li data-why="That is the number of its leaves.">8</li>
+  <li data-right data-why="1 + 2 + 4 + 8. That is 2⁴ − 1.">15</li>
+  <li data-why="That is a perfect tree of height 2.">7</li>
+</ol></div>
+</section>
+
+<!-- ================================================================== 8.6 -->
+<section id="three">
+<h2><span>8.6</span> Pre, in and post</h2>
+
+<p>With exactly two children, there is a third moment to visit a node: <i>between</i> them. This is called <dfn>inorder</dfn>.</p>
+<dl class="rules">
+  <div><dt>Preorder</dt><dd>The node, then its left side, then its right side.</dd></div>
+  <div><dt>Inorder</dt><dd>The left side, then the node, then the right side.</dd></div>
+  <div><dt>Postorder</dt><dd>The left side, then the right side, then the node.</dd></div>
+</dl>
+
+<figure class="lab" id="lab-three">
+  <figcaption><b>Interactive 8.9</b> The three orders as programs</figcaption>
+  <p class="fallback">This interactive needs JavaScript.</p>
+</figure>
+
+<p>Here the base case is <code>null</code>. The methods simply call themselves for both children, even if there is none, and return at once when they get <code>null</code>. That makes the code very short.</p>
+<p>Look at the output of the inorder walk. It reads the nodes exactly from left to right, as if they all fell straight down. In the next chapter, this will print a whole collection in sorted order.</p>
+
+<div class="check" id="q-three">
+<p>A tree has the root M, with left child E and right child T. E has a right child H. What is the inorder?</p>
+<ol>
+  <li data-why="That is the preorder.">M E H T</li>
+  <li data-why="That is the postorder.">H E T M</li>
+  <li data-right data-why="E has no left child, so E comes first, then H, its right child. After the whole left side comes M, and then T.">E H M T</li>
+</ol></div>
+</section>
+
+<!-- ================================================================== 8.7 -->
+<section id="expressions">
+<h2><span>8.7</span> Formulas are trees</h2>
+
+<p>In Chapter 3, we turned <code>a * (b - 5)</code> into notations without parentheses, and evaluated them with a stack. Behind all of this, there is a tree. The operators are internal nodes, and the numbers are leaves. What is calculated last is at the top.</p>
+<p>An <dfn>expression tree</dfn> needs no parentheses, and no rules about what comes first. The structure says it all.</p>
+
+<figure class="lab" id="lab-expression">
+  <figcaption><b>Interactive 8.10</b> From formula to tree</figcaption>
+  <p class="fallback">This interactive needs JavaScript.</p>
+</figure>
+
+<p>And there they are, the notations of Chapter 3. The preorder of the tree is the prefix notation, and the postorder is the postfix notation. The inorder gives back the formula itself, but we have to put parentheses around each operation, or the structure is lost.</p>
+<p>To evaluate the tree, a node first needs the results of its two children. So this is a postorder walk in which each call returns a number.</p>
+
+<figure class="lab" id="lab-evaluate">
+  <figcaption><b>Interactive 8.11</b> Print and evaluate</figcaption>
+  <p class="fallback">This interactive needs JavaScript.</p>
+</figure>
+
+<p>Compilers do exactly this. They turn your program into a big tree, and create machine code by walking through it.</p>
+
+<div class="check" id="q-expressions">
+<p>Which node is the root of the expression tree for <code>2 + 3 * 4 - 1</code>?</p>
+<ol>
+  <li data-why="It is calculated first, so it is deep down in the tree.">The multiplication</li>
+  <li data-why="2 + 3 * 4 is calculated before 1 is subtracted.">The addition</li>
+  <li data-right data-why="It is calculated last, because + and − have the same rank and are worked out from left to right.">The subtraction</li>
+</ol></div>
+</section>
+
+<!-- ================================================================== 8.8 -->
+<section id="review">
+<h2><span>8.8</span> Review and practice</h2>
+
+
+<h3>The chapter in eight sentences</h3>
+<ul class="recap">
+  <li>A tree has one root, and every other node has exactly one parent.</li>
+  <li>Each node is the root of a subtree, so methods on trees are naturally recursive.</li>
+  <li>The depth of a node counts the links from the root, and the height is the largest depth.</li>
+  <li>Preorder visits a node before its children, postorder after them.</li>
+  <li>Breadth-first goes level by level, with the help of a queue.</li>
+  <li>In a binary tree, each node has a left and a right child, and either can be missing.</li>
+  <li>With <i>n</i> nodes, the height is between about log₂ <i>n</i> and <i>n</i> − 1.</li>
+  <li>In an expression tree, preorder, inorder and postorder give prefix, infix and postfix notation.</li>
+</ul>
+
+<h3>Write it yourself</h3>
+
+<figure class="lab" id="lab-write">
+  <figcaption><b>Interactive 8.12</b> Four methods on binary trees</figcaption>
+  <p class="fallback">This interactive needs JavaScript.</p>
+</figure>
+
+
+<h3>Practice problems</h3>
+
+<ol class="problems">
+<li><p>The root A has the children B, C and D. B has the child E. C has the children F, G and H. F has the children I and J. Write down the preorder, the postorder and the breadth-first order.</p>
+<details><summary>Solution</summary><p>Preorder: A B E C F I J G H D. Postorder: E B I J F G H C D A. Breadth-first: A B C D E F G H I J.</p></details></li>
+
+<li><p>For the same tree: what are its size, its height, its number of leaves and its branching factor? What is the depth of G?</p>
+<details><summary>Solution</summary><p>10 nodes, height 3 (A, C, F, I), 6 leaves (D, E, G, H, I, J), and at most 3 children per node. G has depth 2.</p></details></li>
+
+<li><p>A tree has <i>n</i> nodes. How many links does it have?</p>
+<details><summary>Solution</summary><p><i>n</i> − 1. Each node except the root is reached by exactly one link, the one from its parent.</p></details></li>
+
+<li><p>Draw all binary trees with 3 nodes. How many different shapes are there?</p>
+<details><summary>Solution</summary><p>Five: one with two children under the root, and four chains (left-left, left-right, right-left, right-right).</p></details></li>
+
+<li><p>How many leaves does a full binary tree with 31 nodes have?</p>
+<details><summary>Solution</summary><p>2<i>i</i> + 1 = 31 gives <i>i</i> = 15 internal nodes, so there are 16 leaves. That is true for every full tree with 31 nodes, whatever its shape.</p></details></li>
+
+<li><p>What is the smallest and the largest possible height of a binary tree with 100 nodes?</p>
+<details><summary>Solution</summary><p>The smallest is 6, since a tree of height 5 has at most 63 nodes, and a tree of height 6 up to 127. The largest is 99, a chain.</p></details></li>
+
+<li><p>Draw the expression tree for <code>(a + b) * (c - d) / e</code>. Write down its prefix and postfix notation.</p>
+<details><summary>Solution</summary><p>The root is <code>/</code>, with <code>*</code> on its left and <code>e</code> on its right. Below <code>*</code> are <code>+</code> (with a, b) and <code>-</code> (with c, d). Prefix: <code>/ * + a b - c d e</code>. Postfix: <code>a b + c d - * e /</code>.</p></details></li>
+
+<li><p>The preorder of a binary tree is A B D E C F, and its inorder is D B E A F C. Draw the tree.</p>
+<details><summary>Solution</summary><p>A is the root, because it comes first in preorder. In the inorder, D B E is left of A, and F C is right of it. On the left, B is the root with children D and E. On the right, C is the root, and F is its left child.</p></details></li>
+
+<li><p>Which traversal would you use to make a copy of a tree? Why?</p>
+<details><summary>Solution</summary><p>Preorder is natural: create the new node first, then copy the left and the right side and attach them. Postorder works as well: copy both sides first, and then create the node that joins them.</p></details></li>
+
+<li><p>How much memory does a recursive traversal need for a perfect tree with <i>n</i> nodes? And for a chain?</p>
+<details><summary>Solution</summary><p>One call for each level, so O(log <i>n</i>) for the perfect tree, but O(<i>n</i>) for the chain. A very long chain can cause a <code>StackOverflowError</code>.</p></details></li>
+</ol>
+
+<nav class="next" aria-label="Chapters"><a href="chapter-07.html">Previous: Chapter 7, Non-Comparative Sorting</a><a href="index.html">All chapters</a><a href="chapter-09.html">Next: Chapter 9, Binary Search Trees</a></nav>
+</section>
+
+</main>
+</div>
+
+<script src="js/java.js"></script>
+<script src="js/widgets.js"></script>
+<script src="js/memory.js"></script>
+<script src="js/labs.js"></script>
+<script src="js/tree.js"></script>
+<script src="js/chapter-08.js"></script>
+</body>
+</html>

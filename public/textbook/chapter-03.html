@@ -1,0 +1,501 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chapter 3: Stacks &amp; Queues</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;600&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&display=swap">
+<link rel="stylesheet" href="css/book.css">
+</head>
+<body>
+<a class="skip" href="#adt">Skip to the text</a>
+<header class="opener">
+  <nav class="top" aria-label="Book"><a href="index.html">Data Structures and Algorithm Analysis</a><span>An interactive textbook</span></nav>
+  <div class="openergrid">
+    <div>
+      <p class="chapno">Chapter 3</p>
+      <h1>Stacks &amp; Queues</h1>
+      <p class="lead">You can use a car without knowing how the engine works. Good software is built the same way: you decide what something should do first, and how it does it later. This chapter looks at two of the simplest and most useful ideas built like that, and ends with them working together to do arithmetic.</p>
+    </div>
+    <div id="opener" class="curves chainart" role="img" aria-label="On the left, a stack of four boxes with an arrow going in and out at the top. On the right, a queue of four boxes with an arrow entering at the back and one leaving at the front."></div>
+  </div>
+</header>
+
+<div class="shell">
+<details id="menu" open>
+  <summary>In this chapter</summary>
+  <nav id="toc" aria-label="Sections of this chapter">
+    <a href="#adt"><b>3.1</b> What, not how</a>
+    <a href="#stacks"><b>3.2</b> Stacks</a>
+    <a href="#build-stack"><b>3.3</b> Building a stack</a>
+    <a href="#full"><b>3.4</b> When it is full</a>
+    <a href="#queues"><b>3.5</b> Queues</a>
+    <a href="#deques"><b>3.6</b> Deques</a>
+    <a href="#brackets"><b>3.7</b> Matching brackets</a>
+    <a href="#notation"><b>3.8</b> Three notations</a>
+    <a href="#evaluate"><b>3.9</b> Computing postfix</a>
+    <a href="#yard"><b>3.10</b> The shunting yard</a>
+    <a href="#review"><b>3.11</b> Review and practice</a>
+  </nav>
+</details>
+
+<main>
+
+<!-- ================================================================== 3.1 -->
+<section id="adt">
+<h2><span>3.1</span> What it does, not how it works</h2>
+
+<p>You have been using data types from your first program on. An <code>int</code> holds whole numbers, and you can add, subtract and compare them. You probably never asked how the computer stores the number or how the addition is wired. You didn’t need to. The <i>what</i> was enough.</p>
+<p>An <dfn>abstract data type</dfn>, or ADT, applies the same idea to types we design ourselves. It describes what a type does and hides how it does it. An ADT has three parts:</p>
+<dl class="rules">
+  <div><dt>The values</dt><dd>What can be stored in it.</dd></div>
+  <div><dt>The operations</dt><dd>What you can ask it to do. In Java, these are its public methods.</dd></div>
+  <div><dt>The errors</dt><dd>What can go wrong with each operation, and what happens then.</dd></div>
+</dl>
+<p>Notice what is missing: there is nothing about arrays, links or loops. Say we need to keep track of the stock of a cheese shop. The ADT could look like this.</p>
+<div class="scroll"><table class="tour roomy">
+<thead><tr><th>Operation</th><th>What it does</th><th>What can go wrong</th></tr></thead>
+<tbody>
+<tr><td><code>buy(name, count)</code></td><td>Adds <code>count</code> pieces to the stock</td><td><code>count</code> isn’t positive</td></tr>
+<tr><td><code>sell(name, count)</code></td><td>Takes <code>count</code> pieces out of the stock</td><td><code>count</code> isn’t positive, or there aren’t enough</td></tr>
+<tr><td><code>stock(name)</code></td><td>Returns how many pieces there are</td><td>Nothing. An unknown cheese has a stock of 0</td></tr>
+</tbody></table></div>
+<p>The code that uses the shop is called the <dfn>client</dfn>. The operations form the <dfn>interface</dfn>, which is the only thing the client gets to see. Behind it stands the <dfn>implementation</dfn>, and it needs a real data structure to keep its data in. An array would work. So would a linked list. Call the operations below and compare what the client sees with what happens inside.</p>
+
+<figure class="lab" id="lab-shop">
+  <figcaption><b>Interactive 3.1</b> One interface, two insides</figcaption>
+  <p class="fallback">This interactive needs JavaScript.</p>
+</figure>
+
+<p>As long as the interface keeps its promises, the inside can be replaced without changing a single line of client code. That is worth a lot in a large program. It also splits every question about a data type into two smaller ones: <i>what</i> should it do, and <i>how</i> do we make that fast?</p>
+
+<div class="check" id="q-adt">
+<p>Which of these belongs in the description of an ADT?</p>
+<ol>
+  <li data-why="That is how it is implemented. A different implementation could use links, and clients shouldn’t notice.">The items are kept in an array of capacity 100</li>
+  <li data-right data-why="Errors are part of the behavior the client can see, so they belong in the ADT.">Removing from an empty collection is an error</li>
+  <li data-why="The client never sees that loop. It belongs to one particular implementation.">A loop shifts the remaining items to the left</li>
+</ol></div>
+</section>
+
+<!-- ================================================================== 3.2 -->
+<section id="stacks">
+<h2><span>3.2</span> Stacks: last in, first out</h2>
+
+<p>Think of a stack of plates. You put a clean plate on top, and you take the next plate from the top. Nobody pulls one out of the middle. A <dfn>stack</dfn> is exactly that: items are added and removed at one end only, called the <dfn>top</dfn>.</p>
+<div class="scroll"><table class="tour roomy">
+<thead><tr><th>Operation</th><th>What it does</th><th>What can go wrong</th></tr></thead>
+<tbody>
+<tr><td><code>push(item)</code></td><td>Puts an item on top</td><td>The stack may have no room left</td></tr>
+<tr><td><code>pop()</code></td><td>Removes the top item and returns it</td><td>The stack is empty</td></tr>
+<tr><td><code>peek()</code></td><td>Returns the top item and leaves it there</td><td>The stack is empty</td></tr>
+<tr><td><code>isEmpty()</code></td><td>Tells whether there is nothing on the stack</td><td>Nothing</td></tr>
+<tr><td><code>size()</code></td><td>Returns the number of items</td><td>Nothing</td></tr>
+</tbody></table></div>
+<p>The last item pushed is the first one popped. This order is called <dfn>LIFO</dfn>, for last in, first out. Pushing covers up the items below, and popping uncovers them again. Some books call <code>peek</code> by the name <code>top</code>.</p>
+<p>Stacks show up wherever the most recent thing matters most. The undo command takes back your latest change first. The back button returns to the page you just left. And as Chapter 4 will show, Java itself uses a stack to remember which method called which.</p>
+<p>Here is a puzzle to get a feel for it. The numbers arrive in order: 1, 2, 3, 4. You decide when to push the next one and when to pop. Can you make them come out in the order asked for? Careful, some orders are impossible.</p>
+
+<figure class="lab" id="lab-order">
+  <figcaption><b>Interactive 3.2</b> Out in a different order</figcaption>
+  <p class="fallback">This interactive needs JavaScript.</p>
+</figure>
+
+
+<details class="aside"><summary>Which orders are impossible?</summary>
+<p>Suppose 3 comes out first. Then 1 and 2 must still be on the stack, with 2 on top of 1. So 2 has to come out before 1, no matter what happens later. In general, an order is impossible exactly when some large number is followed by two smaller ones in increasing order, like the 3, 1, 2 in 3, 4, 1, 2. For four numbers there are 24 orders, and a stack can produce 14 of them.</p>
+</details>
+
+<div class="check" id="q-stack">
+<p>A stack is empty. After <code>push(5)</code>, <code>push(8)</code>, <code>pop()</code>, <code>push(2)</code>, <code>push(9)</code>, <code>pop()</code>, what does <code>peek()</code> return?</p>
+<ol>
+  <li data-why="5 is at the bottom. 2 was pushed on top of it and is still there.">5</li>
+  <li data-right data-why="8 and 9 were popped. What is left is 5 with 2 on top.">2</li>
+  <li data-why="9 was pushed last, but the last pop removed it.">9</li>
+</ol></div>
+</section>
+
+<!-- ================================================================== 3.3 -->
+<section id="build-stack">
+<h2><span>3.3</span> Two ways to build a stack</h2>
+
+<p>Now the <i>how</i>. Chapter 2 left us with two good tools, and both fit.</p>
+
+<h3>With links</h3>
+<p>A singly linked list is fast at its head: adding and removing there are both O(1). So let the head of the list be the top of the stack. <code>push</code> adds at the head and <code>pop</code> removes the head. There is no tail to look after and no limit on the size.</p>
+
+<h3>With an array</h3>
+<p>An array is fast at the end of its used part, because nothing has to shift. So the bottom of the stack goes at index 0, and the top is the last item in use. All we store besides the array is <code>count</code>, the number of items. The next free slot is always <code>items[count]</code>.</p>
+<p>Try both. Every button runs the method of the same name, line by line. You can also change the code, and even add methods of your own.</p>
+
+<figure class="lab" id="lab-stack">
+  <figcaption><b>Interactive 3.3</b> Stack workshop</figcaption>
+  <p class="fallback">This interactive needs JavaScript.</p>
+</figure>
+
+<p>Every operation is O(1) in both versions, because none of them has a loop. The linked version uses extra memory for a link in every node. The array version has to have its slots ready before they are needed, and that raises a question: what happens when it is full?</p>
+
+<div class="check" id="q-empty">
+<p>What does this <code>pop</code> do when the stack is empty?</p>
+<pre class="java">
+int pop() {
+    count--;
+    return items[count];
+}
+</pre>
+<ol>
+  <li data-why="count becomes -1, and there is no items[-1] to return.">It returns 0</li>
+  <li data-right data-why="count goes to -1 first, and then items[-1] throws an exception. If the client catches it and carries on, the stack is broken for good. Checking first and changing nothing on an error is much safer.">It crashes, and it leaves <code>count</code> at -1</li>
+  <li data-why="Nothing here checks whether the stack is empty.">It does nothing</li>
+</ol></div>
+</section>
+
+<!-- ================================================================== 3.4 -->
+<section id="full">
+<h2><span>3.4</span> What to do when it is full</h2>
+
+<p>An array-based stack that runs out of slots has three options. None of them is always right.</p>
+<dl class="rules">
+  <div><dt>Refuse</dt><dd>Throw an error, called a <dfn>stack overflow</dfn>. Honest and simple, and right when the size is truly limited.</dd></div>
+  <div><dt>Forget the oldest</dt><dd>Drop the item at the bottom to make room. Useful when old items stop mattering, as in the history of a browser or an undo list.</dd></div>
+  <div><dt>Grow</dt><dd>Copy everything into a bigger array. Nothing is lost, but the push that triggers it takes O(<i>n</i>).</dd></div>
+</dl>
+<p>Visit some pages in this tiny browser, which only has room for four. Switch between the three rules and see what happens on the fifth page. Then press Back until you can’t.</p>
+
+<figure class="lab" id="lab-browser">
+  <figcaption><b>Interactive 3.4</b> A history with four slots</figcaption>
+  <p class="fallback">This interactive needs JavaScript.</p>
+</figure>
+
+<p>Forgetting the oldest sounds expensive, because every item would shift down by one. It isn’t if the array is circular, as in section 2.2. The bottom of the stack simply moves forward, and its old slot is reused for the new top.</p>
+<p>Growing is only a good deal if you ask for enough. If the array grows by one slot each time, every single push copies the whole stack, and <i>n</i> pushes cost O(<i>n</i>²). If it doubles instead, the copies are so rare that a push is O(1) on average, or amortized O(1), as Chapter 2 showed.</p>
+
+<div class="check" id="q-grow">
+<p>A game keeps the last 50 moves so that the player can undo them. Which rule fits best?</p>
+<ol>
+  <li data-why="Then the game would have to stop after 50 moves, just because the undo list is full.">Refuse the 51st move</li>
+  <li data-right data-why="The player only needs the most recent 50. The oldest one can go, and the array never has to grow.">Forget the oldest move</li>
+  <li data-why="It works, but it keeps every move forever although only 50 are needed.">Grow</li>
+</ol></div>
+</section>
+
+<!-- ================================================================== 3.5 -->
+<section id="queues">
+<h2><span>3.5</span> Queues: first in, first out</h2>
+
+<p>A <dfn>queue</dfn> is a line of people waiting. New ones join at the back, and whoever is at the front is served next. It would be rude to do it any other way.</p>
+<div class="scroll"><table class="tour roomy">
+<thead><tr><th>Operation</th><th>What it does</th><th>What can go wrong</th></tr></thead>
+<tbody>
+<tr><td><code>enqueue(item)</code></td><td>Adds an item at the back</td><td>The queue may have no room left</td></tr>
+<tr><td><code>dequeue()</code></td><td>Removes the front item and returns it</td><td>The queue is empty</td></tr>
+<tr><td><code>peek()</code></td><td>Returns the front item and leaves it there</td><td>The queue is empty</td></tr>
+<tr><td><code>isEmpty()</code>, <code>size()</code></td><td>As for a stack</td><td>Nothing</td></tr>
+</tbody></table></div>
+<p>The first item in is the first one out, so this order is called <dfn>FIFO</dfn>. Queues are everywhere that things have to wait their turn: print jobs, messages, requests to a web server, songs lined up in a player.</p>
+<p>A queue is used at <i>both</i> ends, which makes the inside a little more interesting. With links, we need fast adding at one end and fast removing at the other. A singly linked list with a head and a tail can add at either end in O(1), but it can only remove quickly at the head. So the front of the queue must be the head, and the back must be the tail.</p>
+<p>With an array, the items drift to the right as they leave from the front and join at the back. A circular array takes care of that. The next item goes to this slot:</p>
+<p class="eq">back = (front + count) % capacity</p>
+
+<figure class="lab" id="lab-queue">
+  <figcaption><b>Interactive 3.5</b> Queue workshop</figcaption>
+  <p class="fallback">This interactive needs JavaScript.</p>
+</figure>
+
+
+<div class="check" id="q-ends">
+<p>Why isn’t the front of a linked queue placed at the <i>tail</i> of a singly linked list?</p>
+<ol>
+  <li data-why="Adding at the head is O(1).">Because adding at the head is slow</li>
+  <li data-right data-why="After removing the tail, the node before it becomes the new tail, and in a singly linked list you can only find it by walking from the head.">Because removing the tail is O(<i>n</i>)</li>
+  <li data-why="The tail is a normal node with data. Only its link is null.">Because the tail has no data</li>
+</ol></div>
+</section>
+
+<!-- ================================================================== 3.6 -->
+<section id="deques">
+<h2><span>3.6</span> Deques: open at both ends</h2>
+
+<p>What if we allow adding and removing at both ends? That is a <dfn>deque</dfn>, short for double-ended queue and pronounced “deck”. It has four main operations: <code>addFront</code>, <code>addBack</code>, <code>removeFront</code> and <code>removeBack</code>.</p>
+<p>A deque can stand in for either of its simpler relatives. Use only the front, and it is a stack. Add at the back and remove from the front, and it is a queue. It can also do something neither of them can: put an item back in front of the line after it was removed.</p>
+<p>Names vary a lot. Java’s own <code>ArrayDeque</code> calls these operations <code>addFirst</code>, <code>addLast</code>, <code>removeFirst</code> and <code>removeLast</code>. Its <code>push</code> and <code>pop</code> work on the front.</p>
+<p>The letters below arrive in a fixed order. Put each one at the front or at the back so that they spell the word.</p>
+
+<figure class="lab" id="lab-deque">
+  <figcaption><b>Interactive 3.6</b> Spell it with a deque</figcaption>
+  <p class="fallback">This interactive needs JavaScript.</p>
+</figure>
+
+
+<details class="aside"><summary>The code behind it</summary>
+<pre class="java">
+class Deque {
+    Node head;    // the front
+    Node tail;    // the back
+
+    void addFront(char item) {
+        Node add = new Node(item);
+        add.next = head;
+        if (head == null) tail = add;
+        else head.prev = add;
+        head = add;
+    }
+
+    char removeBack() {
+        if (tail == null) throw new RuntimeException("The deque is empty");
+        Node old = tail;
+        tail = tail.prev;
+        if (tail == null) head = null;
+        else tail.next = null;
+        old.prev = null;
+        return old.data;
+    }
+}
+</pre>
+<p>The other two methods are mirror images: swap <code>head</code> with <code>tail</code>, and <code>next</code> with <code>prev</code>.</p>
+</details>
+<p><code>removeBack</code> is the hard one. In a singly linked list it is O(<i>n</i>), for the reason in the last check. So a linked deque needs a <i>doubly</i> linked list, which costs a second link in every node. A circular array does all four in O(1).</p>
+
+<h3>What does it all cost?</h3>
+<div class="scroll"><table class="num roomy">
+<thead><tr><th class="name">Operation</th><th>Fixed array</th><th>Array that doubles</th><th>Singly linked</th><th>Doubly linked</th></tr></thead>
+<tbody>
+<tr><td class="name">Stack: push, pop</td><td>O(1)</td><td>O(1)∗</td><td>O(1)</td><td>O(1)</td></tr>
+<tr><td class="name">Queue: enqueue, dequeue</td><td>O(1)</td><td>O(1)∗</td><td>O(1), with a tail</td><td>O(1)</td></tr>
+<tr><td class="name">Deque: add at either end</td><td>O(1)</td><td>O(1)∗</td><td>O(1), with a tail</td><td>O(1)</td></tr>
+<tr><td class="name">Deque: remove the front</td><td>O(1)</td><td>O(1)∗</td><td>O(1)</td><td>O(1)</td></tr>
+<tr><td class="name">Deque: remove the back</td><td>O(1)</td><td>O(1)∗</td><td><b>O(<i>n</i>)</b></td><td>O(1)</td></tr>
+<tr><td class="name">Peek at an end</td><td>O(1)</td><td>O(1)</td><td>O(1)</td><td>O(1)</td></tr>
+</tbody></table></div>
+<p><small>∗ On average over many operations. The one that triggers a resize takes O(<i>n</i>). An array that is resized on <i>every</i> operation would make them all O(<i>n</i>). For queues and deques, the arrays are circular.</small></p>
+
+<div class="check" id="q-deque">
+<p>A deque is empty. After <code>addFront('B')</code>, <code>addBack('C')</code>, <code>addFront('A')</code>, <code>removeBack()</code>, <code>addFront('D')</code>, what does it hold, from front to back?</p>
+<ol>
+  <li data-why="addFront puts D at the front, before A.">A B D</li>
+  <li data-right data-why="The deque goes B, then B C, then A B C. removeBack takes C, and addFront puts D before A.">D A B</li>
+  <li data-why="removeBack removed the item at the back, which was C.">D B C</li>
+</ol></div>
+</section>
+
+<!-- ================================================================== 3.7 -->
+<section id="brackets">
+<h2><span>3.7</span> Stacks at work: matching brackets</h2>
+
+<p>Every opening bracket in a program needs a partner, and pairs must not cross. <code>(a + b)</code> is fine. <code>(a + b))</code> has one too many. <code>(a + b]</code> closes the wrong thing. How can a program check this?</p>
+<p>If there is only one kind of bracket, a counter is enough. Add 1 for each opening bracket and subtract 1 for each closing one. The text is balanced if the counter never drops below 0 and ends at 0.</p>
+<p>With several kinds, the counter is fooled easily. It can’t remember <i>which</i> bracket was opened last. A stack can. Push every opening bracket. For every closing bracket, pop one and check that the two match. At the end the stack must be empty.</p>
+<p>Run both on the same text. Then try to write a text that fools the counter but not the stack.</p>
+
+<figure class="lab" id="lab-brackets">
+  <figcaption><b>Interactive 3.7</b> Counter or stack?</figcaption>
+  <p class="fallback">This interactive needs JavaScript.</p>
+</figure>
+
+<p>There are three ways to fail, and the stack notices each one at a different moment: a closing bracket arrives when the stack is empty, the popped bracket is of the wrong kind, or something is left on the stack at the end.</p>
+<p>Web pages are checked the same way. In HTML, <code>&lt;b&gt;</code> starts bold text and <code>&lt;/b&gt;</code> ends it, and tags can be nested inside other tags. A browser pushes every opening tag and pops when it meets a closing one. The text is shown using all the tags on the stack at that moment. (A few tags, such as <code>&lt;br&gt;</code> for a line break, stand alone and are never pushed.)</p>
+
+<div class="check" id="q-brackets">
+<p>While checking <code>{[a + b}]</code>, what happens at the <code>}</code>?</p>
+<ol>
+  <li data-why="Two brackets have been pushed by then, { and [.">The stack is empty</li>
+  <li data-right data-why="The last bracket opened was [, so only ] may come next.">The popped bracket is <code>[</code>, which doesn’t match <code>}</code></li>
+  <li data-why="The counts are right, but the pairs cross. That is what the stack is for.">Nothing, because every bracket has a partner</li>
+</ol></div>
+</section>
+
+<!-- ================================================================== 3.8 -->
+<section id="notation">
+<h2><span>3.8</span> Three ways to write arithmetic</h2>
+
+<p>The rest of this chapter answers a question you may never have asked: how does a computer work out <code>24 / (10 - 7) + 34</code>? It can’t just go from left to right. The parentheses say to subtract first, and without them the division would come first.</p>
+<p>We normally write the operator <i>between</i> its two operands, as in <code>a + b</code>. This is called <dfn>infix</dfn> notation. There are two others:</p>
+<dl class="rules">
+  <div><dt>Prefix</dt><dd>The operator comes first: <code>+ a b</code>. It was invented by the Polish logician Jan Łukasiewicz, so it is also called Polish notation. The language Lisp works like this.</dd></div>
+  <div><dt>Postfix</dt><dd>The operator comes last: <code>a b +</code>. It is also called reverse Polish notation, or RPN. Some calculators have used it for decades.</dd></div>
+</dl>
+<p>They look odd, but they have one great advantage. <b>They never need parentheses.</b> In infix, <code>(a - b) * c</code> and <code>a - b * c</code> differ only by their parentheses. In postfix they are <code>a b - c *</code> and <code>a b c * -</code>. The order of the symbols says everything.</p>
+
+<h3>Converting by hand</h3>
+<ol>
+  <li>Add parentheses until every operator has its own pair. This is a <dfn>fully parenthesized expression</dfn>.</li>
+  <li>Move every operator to the end of its pair for postfix, or to the start for prefix.</li>
+  <li>Remove the parentheses.</li>
+</ol>
+<p>Type an expression and watch the three steps. Point at an operator to see its two operands.</p>
+
+<figure class="lab" id="lab-notation">
+  <figcaption><b>Interactive 3.8</b> From infix to prefix and postfix</figcaption>
+  <p class="fallback">This interactive needs JavaScript.</p>
+</figure>
+
+<p>Look at the operands. They stay in the same order in all three notations. Only the operators move. That observation is the key to doing the conversion with a program.</p>
+
+<div class="check" id="q-notation">
+<p>What is <code>a * (b + c) - d</code> in postfix?</p>
+<ol>
+  <li data-why="That multiplies b and c first. It stands for a + b * c - d."><code>a b c * + d -</code></li>
+  <li data-right data-why="The addition comes first, then the multiplication, then the subtraction."><code>a b c + * d -</code></li>
+  <li data-why="That is (a + b) * c - d."><code>a b + c * d -</code></li>
+</ol></div>
+</section>
+
+<!-- ================================================================== 3.9 -->
+<section id="evaluate">
+<h2><span>3.9</span> Computing a postfix expression</h2>
+
+<p>Postfix is perfect for a machine, because by the time an operator shows up, its operands are already known. All we need is a queue with the input and a stack for the numbers that are waiting to be used.</p>
+<div class="def">
+<p><b>While the queue isn’t empty, take the next token.</b></p>
+<ul>
+  <li>If it is a number, push it.</li>
+  <li>If it is an operator, pop two numbers, compute the result, and push it.</li>
+</ul>
+<p>The answer is the only number left on the stack.</p>
+</div>
+<p>A <dfn>token</dfn> is one meaningful piece of the input, such as a number or an operator. There is one detail to get right. The <i>first</i> number popped is the <i>right</i> operand. For <code>8 2 -</code>, the first pop gives 2 and the second gives 8, and the answer is 8 − 2.</p>
+
+<figure class="lab" id="lab-evaluate">
+  <figcaption><b>Interactive 3.9</b> A postfix calculator</figcaption>
+  <p class="fallback">This interactive needs JavaScript.</p>
+</figure>
+
+<p>Each token is pushed at most once and popped at most once, so the whole computation is O(<i>n</i>). If the stack has fewer than two numbers when an operator arrives, or more than one at the end, the expression was not valid.</p>
+
+<div class="check" id="q-postfix">
+<p>What is <code>6 2 3 + * 4 -</code>?</p>
+<ol>
+  <li data-why="Check the order. 2 3 + comes first and gives 5.">11</li>
+  <li data-right data-why="2 + 3 = 5, then 6 × 5 = 30, then 30 − 4 = 26.">26</li>
+  <li data-why="The right operand is popped first, so it is 30 − 4 and not 4 − 30.">-26</li>
+</ol></div>
+</section>
+
+<!-- ================================================================== 3.10 -->
+<section id="yard">
+<h2><span>3.10</span> From infix to postfix: the shunting yard</h2>
+
+<p>One step is missing. People write infix, and the calculator wants postfix. The Dutch computer scientist Edsger Dijkstra found an elegant way to convert one into the other. He named it after the railroad yards where the cars of a train are sorted using side tracks.</p>
+<p>The <dfn>shunting-yard algorithm</dfn> has an input queue, an output queue, and one side track: a stack where operators wait. Numbers and variables go straight to the output, because their order never changes. The question is only how long each operator has to wait.</p>
+
+<h3>When everything has parentheses</h3>
+<p>In a fully parenthesized expression, the closing parenthesis tells us exactly when an operator is due.</p>
+<div class="scroll"><table class="tour">
+<thead><tr><th>Token</th><th>What to do</th></tr></thead>
+<tbody>
+<tr><td>A number or variable</td><td>Send it to the output</td></tr>
+<tr><td>An operator</td><td>Push it</td></tr>
+<tr><td><code>(</code></td><td>Push it</td></tr>
+<tr><td><code>)</code></td><td>Pop operators to the output until a <code>(</code> is on top. Pop that and throw it away</td></tr>
+</tbody></table></div>
+
+<h3>With precedence</h3>
+<p>Nobody writes <code>((a * (b + c)) / d)</code> if they can avoid it. We rely on <dfn>precedence</dfn>: <code>^</code> (power) goes before <code>*</code> and <code>/</code>, which go before <code>+</code> and <code>-</code>. Only the rule for operators changes. Before pushing an operator, look at the one on top of the stack. If that one has to be computed first, pop it to the output, and look again.</p>
+<p>When does the operator on top go first? If its precedence is higher. If the two are equal, it depends on their <dfn>associativity</dfn>. <code>+ - * /</code> are left-associative: <code>9 - 4 - 2</code> means <code>(9 - 4) - 2</code>, so the earlier one goes first and gets popped. <code>^</code> is right-associative: <code>2 ^ 3 ^ 2</code> means <code>2 ^ (3 ^ 2)</code>, so the earlier one stays and waits.</p>
+<p>A <code>(</code> on the stack acts as a wall. Operators below it have to wait until the <code>)</code> arrives. When the input is finished, pop everything that is left.</p>
+<p>You are the dispatcher now. Choose what happens at every step.</p>
+
+<figure class="lab" id="lab-yard">
+  <figcaption><b>Interactive 3.10</b> Run the yard yourself</figcaption>
+  <p class="fallback">This interactive needs JavaScript.</p>
+</figure>
+
+<p>Here is the same thing as a program. Give it an expression of your own and step through it. The method <code>goesFirst</code> holds the precedence rule:</p>
+<pre class="java">
+boolean goesFirst(String top, String token) {
+    if (top.equals("(")) return false;                      // the wall
+    if (token.equals("^")) return level(top) &gt; level(token); // right-associative
+    return level(top) &gt;= level(token);                      // left-associative
+}
+</pre>
+
+<figure class="lab" id="lab-yardcode">
+  <figcaption><b>Interactive 3.11</b> The yard as a program</figcaption>
+  <p class="fallback">This interactive needs JavaScript.</p>
+</figure>
+
+<p>Put the two algorithms one after the other, and you have a calculator that understands normal arithmetic. Two linear passes, two stacks, and it handles any expression you can write. Real programming languages use refined versions of the same idea.</p>
+
+<div class="check" id="q-yard">
+<p>The stack holds <code>+</code> with <code>*</code> on top. The next token is <code>-</code>. What happens?</p>
+<ol>
+  <li data-why="Then it would come out before *. But * has higher precedence and has to be computed first."><code>-</code> is pushed on top of <code>*</code></li>
+  <li data-why="Don’t stop there. Now + is on top. It has the same precedence as -, and both are left-associative, so it goes too."><code>*</code> goes to the output, then <code>-</code> is pushed</li>
+  <li data-right data-why="* has higher precedence, and + has equal precedence and came first. Both have to be computed before the subtraction."><code>*</code> and <code>+</code> go to the output, then <code>-</code> is pushed</li>
+</ol></div>
+</section>
+
+<!-- ================================================================== 3.11 -->
+<section id="review">
+<h2><span>3.11</span> Review and practice</h2>
+
+
+<h3>The chapter in eight sentences</h3>
+<ul class="recap">
+  <li>An abstract data type says what a type does: its values, its operations and its errors.</li>
+  <li>The implementation can change as long as the interface keeps its promises.</li>
+  <li>A stack adds and removes at the top only, so the last item in is the first one out.</li>
+  <li>A queue adds at the back and removes at the front, so the first item in is the first one out.</li>
+  <li>A deque adds and removes at both ends.</li>
+  <li>With links or a circular array, every one of these operations can be O(1), but removing the back of a linked deque needs links in both directions.</li>
+  <li>A stack remembers what is still open, which is what matching brackets takes.</li>
+  <li>Postfix needs no parentheses. The shunting yard produces it, and one more stack computes it.</li>
+</ul>
+
+<h3>Write it yourself</h3>
+<p>The first task is a warm-up. The second finishes a class that is almost complete. The last two build something new out of stacks.</p>
+
+<figure class="lab" id="lab-write">
+  <figcaption><b>Interactive 3.12</b> Four methods to write</figcaption>
+  <p class="fallback">This interactive needs JavaScript.</p>
+</figure>
+
+
+<h3>Practice problems</h3>
+
+<ol class="problems">
+<li><p>A stack is empty. Write down what is returned, in order, by <code>push(4)</code>, <code>push(7)</code>, <code>pop()</code>, <code>push(1)</code>, <code>push(3)</code>, <code>pop()</code>, <code>pop()</code>, <code>pop()</code>.</p>
+<details><summary>Solution</summary><p>7, 3, 1, 4. Each pop returns the most recent item that is still there.</p></details></li>
+
+<li><p>Run the same operations on a queue, with enqueue for push and dequeue for pop.</p>
+<details><summary>Solution</summary><p>4, 7, 1, 3. The items leave in the order they arrived. Pushing and popping at different times makes no difference to a queue’s order.</p></details></li>
+
+<li><p>A circular queue has capacity 6, <code>front</code> is 4 and <code>count</code> is 3. Which slots are in use? Where does the next item go? What are <code>front</code> and <code>count</code> after one <code>dequeue</code>?</p>
+<details><summary>Solution</summary><p>Slots 4, 5 and 0 are in use. The next item goes to (4 + 3) % 6 = 1. After a dequeue, <code>front</code> is 5 and <code>count</code> is 2.</p></details></li>
+
+<li><p>Someone wants to tell a full circular queue from an empty one by checking <code>front == back</code>. What is the problem? Name two ways to fix it.</p>
+<details><summary>Solution</summary><p>The condition is true in both cases. When the queue fills up completely, <code>back</code> wraps around and lands on <code>front</code> again. Storing <code>count</code> solves it. So does always leaving one slot unused, so that a full queue has <code>back</code> one slot behind <code>front</code>.</p></details></li>
+
+<li><p>The numbers 1, 2, 3, 4, 5 are pushed in order, with pops in between. Can they come out as 2, 4, 3, 5, 1? What about 4, 3, 5, 1, 2?</p>
+<details><summary>Solution</summary><p>The first one works: push 1, push 2, pop, push 3, push 4, pop, pop, push 5, pop, pop. The second one is impossible. When 4 comes out first, 1, 2 and 3 are still on the stack with 2 above 1, so 2 must come out before 1.</p></details></li>
+
+<li><p>Check <code>[(a + b) * {c - d]}</code> with a stack. Show the stack at the moment something goes wrong.</p>
+<details><summary>Solution</summary><p>After <code>(</code> and <code>)</code> are matched, the stack holds <code>[</code>. Then <code>{</code> is pushed, giving <code>[ {</code>. The next bracket is <code>]</code>, but <code>{</code> is popped. They don’t match, so the text is not balanced.</p></details></li>
+
+<li><p>Convert to postfix and to prefix: <code>(a + b) * (c - d) / e</code>.</p>
+<details><summary>Solution</summary><p>Fully parenthesized: <code>(((a + b) * (c - d)) / e)</code>. Postfix: <code>a b + c d - * e /</code>. Prefix: <code>/ * + a b - c d e</code>.</p></details></li>
+
+<li><p>Compute <code>5 1 2 + 4 * + 3 -</code>, and write it in infix.</p>
+<details><summary>Solution</summary><p>1 + 2 = 3, 3 × 4 = 12, 5 + 12 = 17, 17 − 3 = 14. In infix it is <code>5 + (1 + 2) * 4 - 3</code>.</p></details></li>
+
+<li><p>Trace the shunting yard on <code>a - b * c ^ d ^ e + f</code>. What is the largest number of operators on the stack at one time?</p>
+<details><summary>Solution</summary><p>The output is <code>a b c d e ^ ^ * - f +</code>. The stack is fullest just after the second <code>^</code>, with <code>- * ^ ^</code>, so 4. Because <code>^</code> is right-associative, the second one doesn’t pop the first.</p></details></li>
+
+<li><p>How would you build a queue out of two stacks and nothing else? What does an operation cost?</p>
+<details><summary>Solution</summary><p>Push new items on an “in” stack. To dequeue, pop from an “out” stack. When “out” is empty, first move everything from “in” to “out” one at a time, which reverses the order, so the oldest item ends up on top. One dequeue can take O(<i>n</i>), but every item is moved only once, so the average cost per operation is O(1). You can build it in the interactive above.</p></details></li>
+</ol>
+
+<nav class="next" aria-label="Chapters"><a href="chapter-02.html">Previous: Chapter 2, Linked Lists</a><a href="index.html">All chapters</a><a href="chapter-04.html">Next: Chapter 4, Recursion</a></nav>
+</section>
+
+</main>
+</div>
+
+<script src="js/java.js"></script>
+<script src="js/widgets.js"></script>
+<script src="js/memory.js"></script>
+<script src="js/labs.js"></script>
+<script src="js/chapter-03.js"></script>
+</body>
+</html>

@@ -87,6 +87,36 @@ export default function Teaching() {
           Interactive web apps to help students explore and practice core concepts.
         </p>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <a
+            href="/textbook/index.html"
+            className="group bg-white border border-gray-200 rounded-lg p-5 hover:shadow-md hover:border-gray-400 transition-all duration-200"
+          >
+            <h3 className="text-lg font-semibold text-gray-900 mb-1 group-hover:text-gray-700">Data Structures Textbook</h3>
+            <p className="text-sm text-gray-600">Read an interactive textbook with running Java code in every chapter.</p>
+            <span className="inline-block mt-3 text-sm text-gray-500 group-hover:text-gray-700 transition-colors">
+              Open textbook →
+            </span>
+          </a>
+          <a
+            href="/ds-gym/index.html"
+            className="group bg-white border border-gray-200 rounded-lg p-5 hover:shadow-md hover:border-gray-400 transition-all duration-200"
+          >
+            <h3 className="text-lg font-semibold text-gray-900 mb-1 group-hover:text-gray-700">DS Gym</h3>
+            <p className="text-sm text-gray-600">Practice data structures in Java, one checked step at a time.</p>
+            <span className="inline-block mt-3 text-sm text-gray-500 group-hover:text-gray-700 transition-colors">
+              Open DS Gym →
+            </span>
+          </a>
+          <a
+            href="/ds-arena/index.html"
+            className="group bg-white border border-gray-200 rounded-lg p-5 hover:shadow-md hover:border-gray-400 transition-all duration-200"
+          >
+            <h3 className="text-lg font-semibold text-gray-900 mb-1 group-hover:text-gray-700">DS Arena</h3>
+            <p className="text-sm text-gray-600">Solve data structures problems and test how your solution scales.</p>
+            <span className="inline-block mt-3 text-sm text-gray-500 group-hover:text-gray-700 transition-colors">
+              Open DS Arena →
+            </span>
+          </a>
           <Link
             href="/teaching/tools/number-bases"
             className="group bg-white border border-gray-200 rounded-lg p-5 hover:shadow-md hover:border-gray-400 transition-all duration-200"

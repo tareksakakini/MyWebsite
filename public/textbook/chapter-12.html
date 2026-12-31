@@ -1,0 +1,395 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chapter 12: Sets</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;600&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&display=swap">
+<link rel="stylesheet" href="css/book.css">
+</head>
+<body>
+<a class="skip" href="#sets">Skip to the text</a>
+<header class="opener">
+  <nav class="top" aria-label="Book"><a href="index.html">Data Structures and Algorithm Analysis</a><span>An interactive textbook</span></nav>
+  <div class="openergrid">
+    <div>
+      <p class="chapno">Chapter 12</p>
+      <h1>Sets</h1>
+      <p class="lead">A set answers one question: is this in, or is it not? If you know what a program will do with its sets, you can store them in surprising ways. This chapter shows two of them. One lets you merge huge groups in next to no time. The other fits a whole set into a single number.</p>
+    </div>
+    <div id="opener" class="curves chainart" role="img" aria-label="Two overlapping circles. The part they share is filled in."></div>
+  </div>
+</header>
+
+<div class="shell">
+<details id="menu" open>
+  <summary>In this chapter</summary>
+  <nav id="toc" aria-label="Sections of this chapter">
+    <a href="#sets"><b>12.1</b> Sets</a>
+    <a href="#store"><b>12.2</b> Storing a set</a>
+    <a href="#groups"><b>12.3</b> Groups</a>
+    <a href="#forest"><b>12.4</b> Trees upside down</a>
+    <a href="#balance"><b>12.5</b> Which one on top?</a>
+    <a href="#compress"><b>12.6</b> Path compression</a>
+    <a href="#code"><b>12.7</b> The code</a>
+    <a href="#maze"><b>12.8</b> A maze</a>
+    <a href="#bits"><b>12.9</b> Bit vectors</a>
+    <a href="#review"><b>12.10</b> Review and practice</a>
+  </nav>
+</details>
+
+<main>
+
+<!-- ================================================================== 12.1 -->
+<section id="sets">
+<h2><span>12.1</span> In or not in</h2>
+
+<p>A <dfn>set</dfn> is a collection of different things without any order. <dfn>2, 3, 5</dfn> and <dfn>5, 2, 3</dfn> are the same set, and adding 3 once more changes nothing. Each object is either in it or not. In mathematics, this is written 3 ∈ <i>A</i> (3 is an element of <i>A</i>) and 4 ∉ <i>A</i> (4 is not).</p>
+<p>The interesting part begins with two sets. There are four classic ways to make a new set from them:</p>
+<dl class="rules twos">
+  <div><dt>Union, <i>A</i> ∪ <i>B</i></dt><dd>everything that is in <i>A</i> <b>or</b> in <i>B</i>, or in both</dd></div>
+  <div><dt>Intersection, <i>A</i> ∩ <i>B</i></dt><dd>everything that is in <i>A</i> <b>and</b> in <i>B</i></dd></div>
+  <div><dt>Difference, <i>A</i> − <i>B</i></dt><dd>everything that is in <i>A</i>, but <b>not</b> in <i>B</i> (also written <i>A</i> \ <i>B</i>)</dd></div>
+  <div><dt>Complement, <i>A</i>′</dt><dd>everything that is <b>not</b> in <i>A</i></dd></div>
+</dl>
+<p>For the complement you have to know what “everything” means. That is the <dfn>universe</dfn> <i>U</i>: all the objects that we are talking about. The complement of the vowels is the set of consonants, but only if the universe is the alphabet.</p>
+
+<figure class="lab" id="lab-venn">
+  <figcaption><b>Interactive 12.1</b> Two sets and their operations</figcaption>
+  <p class="fallback">This interactive needs JavaScript.</p>
+</figure>
+
+<p>Sets are everywhere in computing: the users who are online, the files that were changed, the words in a dictionary, the squares that a chess piece attacks. Often the question is an operation in disguise. “Which of my friends like jazz?” is an intersection.</p>
+
+<details class="aside"><summary>When duplicates count</summary>
+<p>A <dfn>multiset</dfn> is a set in which an element can occur more than once. <dfn>a, a, b</dfn> and <dfn>a, b</dfn> are different multisets. The coins in your pocket are one: the order doesn’t matter, but two quarters are not the same as one. A simple way to store it is a dictionary from each element to its count.</p>
+</details>
+
+<div class="check" id="q-sets">
+<p><i>A</i> is everyone who takes chemistry, and <i>B</i> is everyone who takes physics. Who is in (<i>A</i> ∪ <i>B</i>) − (<i>A</i> ∩ <i>B</i>)?</p>
+<ol>
+  <li data-why="Those are exactly the ones that are removed.">Everyone who takes both</li>
+  <li data-right data-why="Take all, and remove those who are in both. This is called the symmetric difference.">Everyone who takes exactly one of the two</li>
+  <li data-why="They are not in A ∪ B in the first place.">Everyone who takes neither</li>
+</ol></div>
+</section>
+
+<!-- ================================================================== 12.2 -->
+<section id="store">
+<h2><span>12.2</span> The obvious way</h2>
+
+<p>Most of the work is done already. A set needs <code>add</code>, <code>remove</code> and <code>contains</code>, and that is a dictionary that has only keys and no values. So everything from the chapters before can be used: a sorted array, a balanced search tree, and later also a hash table.</p>
+<p>If both sets are sorted, the operations are easy as well. Walk through both at the same time, with one finger in each, as in the merge step of merge sort. At any moment, the two fingers tell you which element comes next and whether it is in one set or in both.</p>
+
+<figure class="lab" id="lab-common">
+  <figcaption><b>Interactive 12.2</b> Two fingers</figcaption>
+  <p class="fallback">This interactive needs JavaScript.</p>
+</figure>
+
+<p>Each step moves at least one finger forward, so all of these operations take O(<i>n</i> + <i>m</i>) for sets of the sizes <i>n</i> and <i>m</i>.</p>
+<p>This is a solid solution for the general case. But sometimes you know more about your problem. In the rest of the chapter we look at two special cases that come up all the time:</p>
+<ul>
+  <li>The sets never overlap, and all they do is <b>merge</b>.</li>
+  <li>The universe is <b>small</b>, so that you can give each object its own bit.</li>
+</ul>
+
+<div class="check" id="q-store">
+<p>You want the intersection of a sorted array with 10 elements and one with a million. What is faster than two fingers?</p>
+<ol>
+  <li data-right data-why="That is 10 · 20 = 200 steps instead of up to a million.">Look up each of the 10 elements in the large array with binary search</li>
+  <li data-why="That is a million searches.">Look up each element of the large array in the small one</li>
+  <li data-why="That looks at every element of the large array.">Merge the arrays and look for duplicates</li>
+</ol></div>
+</section>
+
+<!-- ================================================================== 12.3 -->
+<section id="groups">
+<h2><span>12.3</span> Who is connected?</h2>
+
+<p>Imagine computers in a building. From time to time, someone connects two of them with a cable. And again and again someone asks: can this computer reach that one? It doesn’t matter through how many others.</p>
+<p>The computers form groups. In the beginning, each computer is a group of its own. A new cable between two groups makes them one. A cable inside a group changes nothing. Every computer is in exactly one group at any time. Sets like these, without common elements, are called <dfn>disjoint</dfn>, and together they form a <dfn>partition</dfn> of the universe.</p>
+
+<figure class="lab" id="lab-network">
+  <figcaption><b>Interactive 12.3</b> Connect the computers</figcaption>
+  <p class="fallback">This interactive needs JavaScript.</p>
+</figure>
+
+<p>We need a data structure with three operations. It is called <dfn>union-find</dfn>.</p>
+<div class="scroll"><table class="text">
+<thead><tr><th>Method</th><th>What it does</th></tr></thead>
+<tbody>
+<tr><td><code>makeSet(x)</code></td><td>Creates a new set that contains only <code>x</code></td></tr>
+<tr><td><code>find(x)</code></td><td>Returns the <dfn>representative</dfn> of the set that <code>x</code> is in</td></tr>
+<tr><td><code>union(a, b)</code></td><td>Merges the set of <code>a</code> and the set of <code>b</code></td></tr>
+</tbody></table></div>
+<p>The representative is one of the elements, and it stands for the whole set, like the captain of a team. It doesn’t matter who it is. It only matters that every element of the set gives the same answer. Then the question “are <i>a</i> and <i>b</i> in the same set?” becomes <code>find(a) == find(b)</code>.</p>
+<p>You could store the name of the representative with each element. Then <code>find</code> takes one step. But <code>union</code> has to rename everyone in one of the sets. We can do better.</p>
+
+<div class="check" id="q-groups">
+<p>There are 10 computers and no cables yet. What is the smallest number of cables that puts all of them in one group?</p>
+<ol>
+  <li data-why="The last one would connect two computers that are in the same group already.">10</li>
+  <li data-right data-why="There are 10 groups at the start, and each useful cable makes it one less.">9</li>
+  <li data-why="That is every possible pair. Most of these cables are unnecessary.">45</li>
+</ol></div>
+</section>
+
+<!-- ================================================================== 12.4 -->
+<section id="forest">
+<h2><span>12.4</span> Trees upside down</h2>
+
+<p>Here is the idea. Store each set as a tree, but with links in the <i>other</i> direction: each node only knows its <b>parent</b>. The root has no parent, and it is the representative.</p>
+<dl class="rules">
+  <div><dt>find(x)</dt><dd>Start at <code>x</code> and follow the links up until there is none. You are at the root.</dd></div>
+  <div><dt>union(a, b)</dt><dd>Find both roots. If they are different, link one of them to the other. That is <i>one</i> new link, no matter how large the sets are.</dd></div>
+</dl>
+
+<figure class="lab" id="lab-forest">
+  <figcaption><b>Interactive 12.4</b> A forest of sets</figcaption>
+  <p class="fallback">This interactive needs JavaScript.</p>
+</figure>
+
+<p>This is unlike any tree you have seen so far. A node can have any number of children, and it doesn’t even know them. The values are in no order at all. And we don’t care which tree looks like what, as long as the right elements are in it.</p>
+<p>If the elements are the numbers from 0 to <i>n</i> − 1, you don’t even need objects. A single array is enough: <code>parent[x]</code> is the parent of <code>x</code>, and for a root it is the root itself.</p>
+
+<div class="check" id="q-forest">
+<p>Someone writes <code>parent[a] = b</code> for <code>union(a, b)</code>, without looking for the roots. What goes wrong?</p>
+<ol>
+  <li data-why="They are, but look at the others.">Nothing. a and b are in the same tree now</li>
+  <li data-right data-why="Only a root has a free link. That is why both roots have to be found first.">If a isn’t a root, it loses its old link. Its subtree moves to the set of b, and the rest of the old set stays behind</li>
+  <li data-why="That can happen as well, but the result would still be correct.">The tree gets too tall</li>
+</ol></div>
+</section>
+
+<!-- ================================================================== 12.5 -->
+<section id="balance">
+<h2><span>12.5</span> Keep the trees flat</h2>
+
+<p><code>union</code> changes only one link, and <code>find</code> walks up to the root. So the time depends on the height of the trees, once again. And there is a decision that we have ignored so far: which of the two roots goes on top?</p>
+<p>If you decide without thinking, you can end up with a chain. So use a simple rule.</p>
+<dl class="rules">
+  <div><dt>Union by weight</dt><dd>Store the number of nodes in each tree. The tree with fewer nodes goes below the other one.</dd></div>
+  <div><dt>Union by height</dt><dd>Store the height of each tree. The lower tree goes below the taller one. The height only grows if both are equally tall.</dd></div>
+</dl>
+
+<figure class="lab" id="lab-balance">
+  <figcaption><b>Interactive 12.5</b> Three rules, the same unions</figcaption>
+  <p class="fallback">This interactive needs JavaScript.</p>
+</figure>
+
+<p>Both rules guarantee a height of at most log₂ <i>n</i>. For the weight, the reason is nice. When does a node get one level deeper? Only when its tree is put below another one that has at least as many nodes. So the new tree is at least <i>twice</i> as large as the old one. In a universe of <i>n</i> elements, this can happen at most log₂ <i>n</i> times. With either rule, <code>find</code> and <code>union</code> are <b>O(log <i>n</i>)</b>.</p>
+
+<div class="check" id="q-balance">
+<p>A tree with 5 nodes and height 2 is merged with a tree with 7 nodes and height 1. Which one goes on top?</p>
+<ol>
+  <li data-why="It is the taller one, but it has fewer nodes.">The first, by both rules</li>
+  <li data-why="It has more nodes, but it is the lower one.">The second, by both rules</li>
+  <li data-right data-why="The rules can disagree. By weight, the height becomes 3, and by height it stays 2. Both are allowed, and both keep the limit of log₂ n in the long run.">By weight the second, by height the first</li>
+</ol></div>
+</section>
+
+<!-- ================================================================== 12.6 -->
+<section id="compress">
+<h2><span>12.6</span> Clean up on the way</h2>
+
+<p>There is one more trick, and it makes the structure really fast. When you call <code>find(x)</code>, you walk all the way up to the root. All nodes on this path have the same representative, and now you know it. So why not link all of them <b>directly</b> to the root while you are there? The next <code>find</code> for any of them takes a single step. This is <dfn>path compression</dfn>.</p>
+
+<figure class="lab" id="lab-squash">
+  <figcaption><b>Interactive 12.6</b> Find, and flatten</figcaption>
+  <p class="fallback">This interactive needs JavaScript.</p>
+</figure>
+
+<p>This structure gets better by being used. A single <code>find</code> can still be slow, but it pays for all the later ones. That sounds familiar: it is an amortized cost, like the growing array.</p>
+<p>How fast is it with both tricks together? The analysis by Robert Tarjan is famous, and the result is strange. A sequence of <i>m</i> operations takes O(<i>m</i> α(<i>n</i>)). The function α grows so slowly that it is at most 4 for any <i>n</i> that you could ever write down. So in practice it is <b>constant time per operation</b>, amortized.</p>
+
+<details class="aside"><summary>What about the stored height?</summary>
+<p>Path compression makes trees lower, and then the stored heights are too large. To correct them would take too long, so everyone just leaves them. They are called <i>ranks</i> then. They are only an upper limit for the height, but the rule still works. The weights stay correct, because no node leaves its tree.</p>
+</details>
+
+<div class="check" id="q-compress">
+<p>A tree is a chain of 100 nodes. You call <code>find</code> for the lowest one, with path compression, and then again for the same node. How many links do you follow?</p>
+<ol>
+  <li data-why="The second call uses the new link.">99, then 98</li>
+  <li data-right data-why="After the first call, all 99 nodes link directly to the root.">99, then 1</li>
+  <li data-why="The first call has to find the root first.">1, then 1</li>
+</ol></div>
+</section>
+
+<!-- ================================================================== 12.7 -->
+<section id="code">
+<h2><span>12.7</span> The whole class</h2>
+
+<p>It fits on half a page. Look at <code>find</code>: the first loop finds the root, and the second one walks the same path again and changes the links.</p>
+
+<figure class="lab" id="lab-code">
+  <figcaption><b>Interactive 12.7</b> Union-find to play with</figcaption>
+  <p class="fallback">This interactive needs JavaScript.</p>
+</figure>
+
+<p>How much do the two tricks matter? Here are the numbers for a large universe.</p>
+
+<figure class="lab" id="lab-cost">
+  <figcaption><b>Interactive 12.8</b> Count the steps</figcaption>
+  <p class="fallback">This interactive needs JavaScript.</p>
+</figure>
+
+
+<div class="check" id="q-code">
+<p>Why does <code>union</code> return right away if both roots are the same?</p>
+<ol>
+  <li data-why="It does, but there is a more important reason.">To save time</li>
+  <li data-right data-why="The set is already complete. In some programs, this case is even the most interesting one, as you will see in Chapter 14.">Otherwise the root would be linked to itself, and its size would be doubled</li>
+  <li data-why="A set always has at least one element.">Because the sets are empty</li>
+</ol></div>
+</section>
+
+<!-- ================================================================== 12.8 -->
+<section id="maze">
+<h2><span>12.8</span> Building a maze</h2>
+
+<p>Here is a lovely use for it. Start with a grid of rooms, all separated by walls. Each room is a set of its own. Now pick a wall at random. If the rooms on its two sides are in different sets, tear it down and merge the sets. If they are in the same set, leave it: there is a way from one to the other already, and a second one would only make a loop. Repeat until all rooms are in one set.</p>
+
+<figure class="lab" id="lab-maze">
+  <figcaption><b>Interactive 12.9</b> Build a maze</figcaption>
+  <p class="fallback">This interactive needs JavaScript.</p>
+</figure>
+
+<p>The result is a perfect maze. There is a way from every room to every other room, and there is only one. For <i>n</i> rooms, exactly <i>n</i> − 1 walls are gone.</p>
+<p>Union-find also finds connected areas in images, groups of friends in social networks, and, in Chapter 14, the cheapest way to connect a set of cities.</p>
+
+<div class="check" id="q-maze">
+<p>What would happen if you tore down every wall you pick, without checking?</p>
+<ol>
+  <li data-right data-why="Everything would still be connected at some point, but it wouldn’t be much of a maze.">There would be loops, and large empty spaces without walls</li>
+  <li data-why="Removing more walls never makes a room harder to reach.">Some rooms would stay closed</li>
+  <li data-why="It would have many.">The maze would have no solution</li>
+</ol></div>
+</section>
+
+<!-- ================================================================== 12.9 -->
+<section id="bits">
+<h2><span>12.9</span> A set in a number</h2>
+
+<p>Now to the second special case. The universe is small and fixed, for example the seven letters from a to g. Then you can describe a set with seven yes-or-no answers, one for each letter: is it in or not? That is one <b>bit</b> per element. The string of bits is called a <dfn>bit vector</dfn>.</p>
+<div class="scroll"><table class="num">
+<thead><tr><th class="name">Universe</th><th>a b c d e f g</th></tr></thead>
+<tbody>
+<tr><td class="name"><dfn>b, c, d</dfn></td><td>0 1 1 1 0 0 0</td></tr>
+<tr><td class="name"><dfn>d, e, f</dfn></td><td>0 0 0 1 1 1 0</td></tr>
+</tbody></table></div>
+<p>This takes very little space. But the best part is something else. Look at the definitions of union and intersection again. One of them says <i>or</i>, the other says <i>and</i>. A processor can do exactly this for all bits of a number at the same time.</p>
+
+<figure class="lab" id="lab-bits">
+  <figcaption><b>Interactive 12.10</b> Set operations, bit by bit</figcaption>
+  <p class="fallback">This interactive needs JavaScript.</p>
+</figure>
+
+<div class="scroll"><table class="text">
+<thead><tr><th>Operation</th><th>In Java</th><th>Because an element is in the result if it is…</th></tr></thead>
+<tbody>
+<tr><td>Union</td><td><code>a | b</code></td><td>in <i>a</i> <b>or</b> in <i>b</i></td></tr>
+<tr><td>Intersection</td><td><code>a &amp; b</code></td><td>in <i>a</i> <b>and</b> in <i>b</i></td></tr>
+<tr><td>Complement</td><td><code>~a &amp; u</code></td><td><b>not</b> in <i>a</i>, but in the universe</td></tr>
+<tr><td>Difference</td><td><code>a &amp; ~b</code></td><td>in <i>a</i> <b>and not</b> in <i>b</i></td></tr>
+<tr><td>Symmetric difference</td><td><code>a ^ b</code></td><td>in exactly one of them</td></tr>
+</tbody></table></div>
+<p>Each of these is a single instruction or two, and works on 32 elements at once in an <code>int</code>, or on 64 in a <code>long</code>. No loop, no comparisons.</p>
+
+<details class="aside"><summary>One sign or two?</summary>
+<p><code>&amp;</code> and <code>|</code> work on bits, <code>&amp;&amp;</code> and <code>||</code> on true and false. And <code>~</code> flips <i>all</i> 32 bits of an <code>int</code>, also those that don’t belong to your universe. That is why the complement needs the <code>&amp; u</code>, where <code>u</code> has a 1 for each element of the universe. In the difference, <code>a &amp;</code> does the same job.</p>
+</details>
+
+<h3>One element at a time</h3>
+<p>In a program, we number the elements from 0, and element <i>i</i> gets the bit with the value 2<i>i</i>. In Java, that is <code>1 &lt;&lt; i</code>, a 1 that was shifted <i>i</i> places to the left. Written as a number, element 0 is on the far right.</p>
+
+<figure class="lab" id="lab-bitset">
+  <figcaption><b>Interactive 12.11</b> A set in one int</figcaption>
+  <p class="fallback">This interactive needs JavaScript.</p>
+</figure>
+
+<p>And if the universe has more than 64 elements? Take an array of numbers. A set over a million elements needs a million bits, which is only 125 kilobytes. Java has this ready for you. It is called <code>BitSet</code>.</p>
+<p>But the size depends on the <i>universe</i>, not on the set. For a few names out of all possible names, bit vectors are hopeless.</p>
+
+<div class="check" id="q-bits">
+<p><code>a</code> is 0b0110100, and <code>b</code> is 0b0011100. What is <code>a &amp; ~b</code>?</p>
+<ol>
+  <li data-why="This is a &amp; b, the intersection.">0b0010100</li>
+  <li data-right data-why="Only one bit is 1 in a and 0 in b.">0b0100000</li>
+  <li data-why="You have mixed up &amp; and |. The result can’t contain anything that isn’t in a.">0b1111110</li>
+</ol></div>
+</section>
+
+<!-- ================================================================== 12.10 -->
+<section id="review">
+<h2><span>12.10</span> Review and practice</h2>
+
+
+<h3>The chapter in eight sentences</h3>
+<ul class="recap">
+  <li>A set contains different objects in no order, and the four basic operations are union, intersection, difference and complement.</li>
+  <li>With sorted sets, all of these operations take O(<i>n</i> + <i>m</i>) with two fingers.</li>
+  <li>Union-find stores disjoint sets that can only merge, with the operations <code>makeSet</code>, <code>find</code> and <code>union</code>.</li>
+  <li>Each set is a tree whose nodes link to their parents, and the root is the representative.</li>
+  <li>Union by weight or by height keeps the trees at most log₂ <i>n</i> high.</li>
+  <li>Path compression links every node on the way directly to the root, and with both tricks, an operation takes practically constant time, amortized.</li>
+  <li>A bit vector stores a set over a small universe with one bit per element.</li>
+  <li>Then union, intersection and difference are <code>a | b</code>, <code>a &amp; b</code> and <code>a &amp; ~b</code>, and each takes only one or two instructions.</li>
+</ul>
+
+<h3>Write it yourself</h3>
+
+<figure class="lab" id="lab-write">
+  <figcaption><b>Interactive 12.12</b> Forests and bits</figcaption>
+  <p class="fallback">This interactive needs JavaScript.</p>
+</figure>
+
+
+<h3>Practice problems</h3>
+
+<ol class="problems">
+<li><p>The universe is <dfn>1, …, 10</dfn>, <i>A</i> = <dfn>2, 4, 6, 8, 10</dfn> and <i>B</i> = <dfn>3, 6, 9</dfn>. Find <i>A</i> ∪ <i>B</i>, <i>A</i> ∩ <i>B</i>, <i>A</i> − <i>B</i> and <i>A</i>′.</p>
+<details><summary>Solution</summary><p><i>A</i> ∪ <i>B</i> = <dfn>2, 3, 4, 6, 8, 9, 10</dfn>, <i>A</i> ∩ <i>B</i> = <dfn>6</dfn>, <i>A</i> − <i>B</i> = <dfn>2, 4, 8, 10</dfn>, and <i>A</i>′ = <dfn>1, 3, 5, 7, 9</dfn>.</p></details></li>
+
+<li><p>Show that <i>A</i> − <i>B</i> = <i>A</i> ∩ <i>B</i>′.</p>
+<details><summary>Solution</summary><p><i>x</i> is in <i>A</i> − <i>B</i> exactly if <i>x</i> is in <i>A</i> and not in <i>B</i>. “Not in <i>B</i>” means that <i>x</i> is in <i>B</i>′. So <i>x</i> is in <i>A</i> and in <i>B</i>′, which is the definition of <i>A</i> ∩ <i>B</i>′. This is why the difference is <code>a &amp; ~b</code>.</p></details></li>
+
+<li><p>The elements 0 to 7 are all on their own. Then come union(0, 1), union(2, 3), union(1, 3), union(4, 5) and union(6, 0). Which sets are there now?</p>
+<details><summary>Solution</summary><p><dfn>0, 1, 2, 3, 6</dfn>, <dfn>4, 5</dfn> and <dfn>7</dfn>.</p></details></li>
+
+<li><p>The array is parent = [3, 3, 5, 5, 4, 5, 4, 0]. Which sets are there, and what are their representatives? What does the array look like after <code>find(7)</code> with path compression?</p>
+<details><summary>Solution</summary><p>The roots are 4 and 5, because they are their own parents. The set of 5 is <dfn>0, 1, 2, 3, 5, 7</dfn>, and the set of 4 is <dfn>4, 6</dfn>. The path from 7 is 7, 0, 3, 5. After that, 7, 0 and 3 link directly to 5: [5, 3, 5, 5, 4, 5, 4, 5].</p></details></li>
+
+<li><p>How many nodes does a tree of height 3 need, at least, if it was built with union by weight?</p>
+<details><summary>Solution</summary><p>8. Height 1 needs 2 nodes. The height can only grow by one when both trees have the same height and the lower one isn’t smaller, so the number doubles: 2, 4, 8.</p></details></li>
+
+<li><p>You want to know at any time how many sets there are. How can you do that in O(1)?</p>
+<details><summary>Solution</summary><p>Keep a counter. It starts with the number of elements, and each union of two <i>different</i> sets makes it one smaller.</p></details></li>
+
+<li><p>Union-find can merge sets, but not split them. Why would a split be hard?</p>
+<details><summary>Solution</summary><p>After path compression, the tree doesn’t know any more which unions created it. And a node doesn’t know its children, so you can’t even list a part of the tree quickly.</p></details></li>
+
+<li><p>The universe is <dfn>a, …, h</dfn>. Write <dfn>a, c, d, h</dfn> and <dfn>c, d, e</dfn> as bit vectors, with a on the left. Then compute their union and the difference, first minus second.</p>
+<details><summary>Solution</summary><p>10110001 and 00111000. The union is 10111001, which is <dfn>a, c, d, e, h</dfn>. The complement of the second is 11000111, so the difference is 10000001, which is <dfn>a, h</dfn>.</p></details></li>
+
+<li><p>How do you test with a single line whether all elements of the bit vector <code>a</code> are also in <code>b</code>?</p>
+<details><summary>Solution</summary><p><code>(a &amp; ~b) == 0</code>. Nothing of <i>a</i> may be left when you take away <i>b</i>. Another way is <code>(a | b) == b</code>.</p></details></li>
+
+<li><p>A program for chess stores the white pieces in one <code>long</code> and the black pieces in another one, with one bit per square. How does it find all empty squares?</p>
+<details><summary>Solution</summary><p><code>~(white | black)</code>. The union gives all occupied squares, and the complement gives the others. The universe has exactly 64 elements, so no <code>&amp; u</code> is necessary.</p></details></li>
+</ol>
+
+<nav class="next" aria-label="Chapters"><a href="chapter-11.html">Previous: Chapter 11, Heaps &amp; Priority Queues</a><a href="index.html">All chapters</a><a href="chapter-13.html">Next: Chapter 13, Graphs</a></nav>
+</section>
+
+</main>
+</div>
+
+<script src="js/java.js"></script>
+<script src="js/widgets.js"></script>
+<script src="js/memory.js"></script>
+<script src="js/labs.js"></script>
+<script src="js/tree.js"></script>
+<script src="js/chapter-12.js"></script>
+</body>
+</html>

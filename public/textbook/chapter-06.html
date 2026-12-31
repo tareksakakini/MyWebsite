@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chapter 6: Recursive Sorting</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;600&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&display=swap">
+<link rel="stylesheet" href="css/book.css">
+</head>
+<body>
+<a class="skip" href="#merge">Skip to the text</a>
+<header class="opener">
+  <nav class="top" aria-label="Book"><a href="index.html">Data Structures and Algorithm Analysis</a><span>An interactive textbook</span></nav>
+  <div class="openergrid">
+    <div>
+      <p class="chapno">Chapter 6</p>
+      <h1>Recursive Sorting</h1>
+      <p class="lead">Sorting a million numbers with insertion sort takes hundreds of billions of steps. The two algorithms in this chapter need about twenty million. Both are built on the same thought: a big problem becomes easy once you have cut it into smaller ones and let recursion take care of those.</p>
+    </div>
+    <div id="opener" class="curves chainart" role="img" aria-label="A row of eight bars in a mixed order splits into two rows of four, and the two rows join again as eight bars in order of height."></div>
+  </div>
+</header>
+
+<div class="shell">
+<details id="menu" open>
+  <summary>In this chapter</summary>
+  <nav id="toc" aria-label="Sections of this chapter">
+    <a href="#merge"><b>6.1</b> Merging</a>
+    <a href="#merge-sort"><b>6.2</b> Merge sort</a>
+    <a href="#levels"><b>6.3</b> Counting the work</a>
+    <a href="#partition"><b>6.4</b> Partitioning</a>
+    <a href="#quick-sort"><b>6.5</b> Quick sort</a>
+    <a href="#pivots"><b>6.6</b> The pivot matters</a>
+    <a href="#compare"><b>6.7</b> Which one?</a>
+    <a href="#review"><b>6.8</b> Review and practice</a>
+  </nav>
+</details>
+
+<main>
+
+<!-- ================================================================== 6.1 -->
+<section id="merge">
+<h2><span>6.1</span> Merging two sorted arrays</h2>
+
+<p>Start with a small job that turns out to be the key to a big one. You have two piles of cards, face up, and each pile is in order with the smallest card on top. You want a single pile in order.</p>
+<p>You don’t have to search for the smallest card. It can only be on top of one of the two piles. So compare the two top cards, take the smaller one, and repeat. When one pile runs out, put the rest of the other one at the end. This is called <dfn>merging</dfn>. Try it.</p>
+
+<figure class="lab" id="lab-hands">
+  <figcaption><b>Interactive 6.1</b> Merge by hand</figcaption>
+  <p class="fallback">This interactive needs JavaScript.</p>
+</figure>
+
+<p>In code, the piles are arrays, and an index per array marks its “top card”. The result goes into a third array.</p>
+
+<figure class="lab" id="lab-merge">
+  <figcaption><b>Interactive 6.2</b> Merging, line by line</figcaption>
+  <p class="fallback">This interactive needs JavaScript.</p>
+</figure>
+
+<p>Each comparison puts one element in its final place, so merging <i>n</i> elements in total takes at most <i>n</i> − 1 comparisons. That makes it O(<i>n</i>), and it can’t be done faster, since every element has to be copied at least once. The price is a second array with room for all <i>n</i> elements: O(<i>n</i>) auxiliary space.</p>
+<p>Notice the <code>&lt;=</code> in the comparison. If two elements are equal, the one from the first array goes first. This small detail will make our sort stable.</p>
+
+<div class="check" id="q-merge">
+<p>You merge 2, 5, 9 with 1, 3, 4. How many comparisons are needed?</p>
+<ol>
+  <li data-why="The last elements don’t need one. When a pile is empty, the rest of the other pile is simply appended.">6, one for each element</li>
+  <li data-right data-why="2 with 1, 2 with 3, 5 with 3, 5 with 4. Now the second array is empty, and 5 and 9 are copied without comparing.">4</li>
+  <li data-why="Only the two front elements ever have to be compared.">9, every element with every other</li>
+</ol></div>
+</section>
+
+<!-- ================================================================== 6.2 -->
+<section id="merge-sort">
+<h2><span>6.2</span> Merge sort</h2>
+
+<p>If merging is so easy, sorting is too. Cut the array into two halves. Sort each half. Merge them.</p>
+<p>“Sort each half” looks like cheating. How do we sort the halves? The same way! Cut them in half, and so on, until a piece has only one element. A single element is always in order, so that is the base case. This is recursion as in Chapter 4. Trust that the calls for the halves work, and check that the merge does the rest.</p>
+<p>This is <dfn>merge sort</dfn>, described by John von Neumann in 1945. Methods that work like this are called <dfn>divide and conquer</dfn>: split the problem, solve the parts, and combine the answers.</p>
+
+<figure class="lab" id="lab-tree">
+  <figcaption><b>Interactive 6.3</b> Split down, merge up</figcaption>
+  <p class="fallback">This interactive needs JavaScript.</p>
+</figure>
+
+<p>All the splitting on the way down does nothing useful by itself. The work happens on the way back up, when small sorted pieces are merged into larger ones.</p>
+<p>Here is the real program. It doesn’t create a new array for each merge. A single helper array is used all the time: <code>merge</code> copies the piece into <code>help</code>, and then merges it back into <code>a</code>.</p>
+
+<figure class="lab" id="lab-mergesort">
+  <figcaption><b>Interactive 6.4</b> Merge sort as a program</figcaption>
+  <p class="fallback">This interactive needs JavaScript.</p>
+</figure>
+
+
+<div class="check" id="q-merge-sort">
+<p>In what order does merge sort work on the array 7, 3, 9, 1? Which merge happens <i>first</i>?</p>
+<ol>
+  <li data-right data-why="The left half is sorted completely before the right half is touched. Its first merge combines the single elements 7 and 3.">7 with 3</li>
+  <li data-why="This is the last merge. Both halves have to be sorted before it.">7, 3 with 9, 1</li>
+  <li data-why="This one comes second, after the left half is finished.">9 with 1</li>
+</ol></div>
+</section>
+
+<!-- ================================================================== 6.3 -->
+<section id="levels">
+<h2><span>6.3</span> Why it is O(<i>n</i> log <i>n</i>)</h2>
+
+<p>Look at the picture of the splits again, one level at a time. On each level, the pieces have different sizes, but together they always contain all <i>n</i> elements. So the merging on each level costs about <i>n</i> steps in total.</p>
+<p>How many levels are there? As many times as you can halve <i>n</i> until the pieces have size 1. That is log₂ <i>n</i>, as in binary search.</p>
+<p class="eq"><i>n</i> steps per level × log₂ <i>n</i> levels = <i>n</i> log₂ <i>n</i></p>
+
+<figure class="lab" id="lab-levels">
+  <figcaption><b>Interactive 6.5</b> Count the work, level by level</figcaption>
+  <p class="fallback">This interactive needs JavaScript.</p>
+</figure>
+
+<p>This doesn’t depend on the data at all. Sorted, reversed or random, merge sort does the same splits and about the same work. Best, average and worst case are all O(<i>n</i> log <i>n</i>).</p>
+
+<details class="aside"><summary>Can any sort be faster than that?</summary>
+<p>Not if it works by comparing elements. There are <i>n</i>! possible orders of <i>n</i> elements, and the algorithm has to find out which one it has been given. A comparison has two possible outcomes, so it can cut the number of remaining orders in half at best. Going from <i>n</i>! down to 1 takes at least log₂(<i>n</i>!) comparisons, and that is about <i>n</i> log₂ <i>n</i>. So merge sort is as good as it gets, up to a constant factor. Chapter 7 shows how to get around this limit by <i>not</i> comparing.</p>
+</details>
+
+<h3>What it costs</h3>
+<p>Merge sort is fast, reliable and stable. Its weakness is the helper array, which doubles the memory. It also isn’t online: a new element can’t simply be added in the middle of the process.</p>
+<p>Linked lists don’t have the memory problem. To merge two lists, you only change links, and no helper array is needed. So merge sort is the standard way to sort a linked list.</p>
+
+<div class="check" id="q-levels">
+<p>You double the size of the array from 1,000 to 2,000 elements. What happens to the time of merge sort?</p>
+<ol>
+  <li data-why="The work per level doubles, but there is also one more level.">It doubles exactly</li>
+  <li data-right data-why="1,000 × 10 is about 10,000, and 2,000 × 11 is about 22,000.">It a little more than doubles</li>
+  <li data-why="That is what happens with an O(n²) sort.">It is four times as long</li>
+</ol></div>
+</section>
+
+<!-- ================================================================== 6.4 -->
+<section id="partition">
+<h2><span>6.4</span> Partitioning around a pivot</h2>
+
+<p>Merge sort cuts first and works later. What if we do the work <i>before</i> we cut? Suppose all small elements were in the left part already, and all large ones in the right part. Then we could sort the two parts and be done, with nothing left to merge.</p>
+<p>What is small and what is large? Pick one element, the <dfn>pivot</dfn>, and compare the others with it. <dfn>Partitioning</dfn> means rearranging the array so that everything smaller than the pivot is on its left, and everything larger is on its right. Neither side has to be in order. But the pivot itself is now exactly where it belongs, and never has to move again.</p>
+<p>To do it without a second array, use two indexes that walk toward each other. We take the first element as the pivot.</p>
+<dl class="rules">
+  <div><dt><code>big</code> starts on the left</dt><dd>It moves right, past everything that isn’t larger than the pivot, and stops at an element that is too big for the left side.</dd></div>
+  <div><dt><code>small</code> starts on the right</dt><dd>It moves left, past everything that is larger than the pivot, and stops at an element that isn’t too big for the left side.</dd></div>
+</dl>
+<p>When both have stopped, the two elements are on the wrong sides. Swap them, and go on. When the indexes have passed each other, <code>small</code> is at the last element of the left part. Swap the pivot with it, and it lands right between the two parts.</p>
+<p>You are in control. What happens next?</p>
+
+<figure class="lab" id="lab-hoare">
+  <figcaption><b>Interactive 6.6</b> Partition by hand</figcaption>
+  <p class="fallback">This interactive needs JavaScript.</p>
+</figure>
+
+
+<figure class="lab" id="lab-partition">
+  <figcaption><b>Interactive 6.7</b> Partitioning, line by line</figcaption>
+  <p class="fallback">This interactive needs JavaScript.</p>
+</figure>
+
+<p>Each element is compared with the pivot about once, so partitioning is O(<i>n</i>). It needs only a few variables, so the extra space is O(1).</p>
+<p>Watch the condition <code>big &lt;= high</code> in the first inner loop. Without it, <code>big</code> runs off the end of the array when the pivot is the largest element. The other loop needs no such check, because at the latest it stops at the pivot itself.</p>
+
+<div class="check" id="q-partition">
+<p>After partitioning, the array is 9, 4, 12, 20, 35, 27. Which element could have been the pivot?</p>
+<ol>
+  <li data-why="4 is smaller than 9 and is to its right.">9</li>
+  <li data-right data-why="Everything to the left of 20 is smaller, and everything to its right is larger. 12 would also fit this description.">20</li>
+  <li data-why="27 is to the right of 35, but it is smaller.">35</li>
+</ol></div>
+</section>
+
+<!-- ================================================================== 6.5 -->
+<section id="quick-sort">
+<h2><span>6.5</span> Quick sort</h2>
+
+<p>The rest is short. <dfn>Quick sort</dfn> partitions the array, then sorts the left part and the right part in the same way. The base case is a part with one element, or none.</p>
+<pre class="java">
+static void sort(int[] a, int low, int high) {
+    if (low &gt;= high) return;
+    int p = partition(a, low, high);
+    sort(a, low, p - 1);
+    sort(a, p + 1, high);
+}
+</pre>
+<p>Nothing has to be combined at the end. Every partition puts one pivot in its final place, and when all parts have shrunk to nothing, every element has been a pivot or is alone.</p>
+<p>Tony Hoare had this idea in 1959, when he was working on a program to translate Russian into English and needed to sort words.</p>
+
+<figure class="lab" id="lab-quicksort">
+  <figcaption><b>Interactive 6.8</b> Quick sort as a program</figcaption>
+  <p class="fallback">This interactive needs JavaScript.</p>
+</figure>
+
+<p>If the pivot lands near the middle each time, the picture is the same as for merge sort: about log₂ <i>n</i> levels, with about <i>n</i> steps on each. So quick sort is O(<i>n</i> log <i>n</i>), too. Even with random pivots, which are rarely exactly in the middle, it needs only about 40% more comparisons than that on average.</p>
+<p>In practice, quick sort often beats merge sort. It moves fewer elements, it doesn’t need a helper array, and it walks through memory in order, which computers are good at.</p>
+
+<div class="check" id="q-quick-sort">
+<p>Why doesn’t quick sort need a merge step?</p>
+<ol>
+  <li data-why="The two indexes of the partition only move elements to the correct side. They don’t sort them.">Because it sorts from both ends at once</li>
+  <li data-right data-why="Once both parts are in order, the whole array is, since no element has to cross the pivot.">Because everything in the left part already belongs before everything in the right part</li>
+  <li data-why="It doesn’t have one.">Because it uses a helper array</li>
+</ol></div>
+</section>
+
+<!-- ================================================================== 6.6 -->
+<section id="pivots">
+<h2><span>6.6</span> When quick sort is slow</h2>
+
+<p>Everything depends on the pivot. What if it is the smallest element? Then the left part is empty, and the right part has all the other <i>n</i> − 1 elements. If that happens every time, there are <i>n</i> levels instead of log <i>n</i>. The comparisons add up to (<i>n</i> − 1) + (<i>n</i> − 2) + … + 1, and we are back at <b>O(<i>n</i>²)</b>.</p>
+<p>Bad luck like that sounds unlikely. With the first element as the pivot, it isn’t. It happens whenever the array is <i>already sorted</i>, which is one of the most common cases in real life. The picture below shows how the array falls apart. Each row is one level of the recursion, and the dark marks are the pivots.</p>
+
+<figure class="lab" id="lab-pivots">
+  <figcaption><b>Interactive 6.9</b> Good pivots and bad pivots</figcaption>
+  <p class="fallback">This interactive needs JavaScript.</p>
+</figure>
+
+<p>There are several cures:</p>
+<dl class="rules">
+  <div><dt>A random pivot</dt><dd>No particular input is bad any more. A bad run is still possible, but for a large array it is about as likely as winning the lottery many times in a row.</dd></div>
+  <div><dt>Shuffle first</dt><dd>Mix the array randomly in O(<i>n</i>) before sorting. It has the same effect.</dd></div>
+  <div><dt>Median of three</dt><dd>Look at the first, middle and last element, and take the one in between. It handles sorted and reversed arrays perfectly.</dd></div>
+</dl>
+<p>Many equal elements are a separate problem. In our version, elements equal to the pivot all stay on the left. If all elements are the same, every split is as bad as possible, and no choice of pivot can help. Real implementations swap equal elements as well, so that they are spread over both sides, or they put them in a part of their own in the middle.</p>
+
+<h3>The hidden memory</h3>
+<p>Quick sort is often said to need no extra memory. That forgets the call stack. With good pivots, at most about log <i>n</i> calls are waiting at a time, so it takes O(log <i>n</i>) space. In the worst case it is O(<i>n</i>), and a large sorted array can cause a <code>StackOverflowError</code>.</p>
+
+<div class="check" id="q-pivots">
+<p>Which input makes quick sort slow if the <i>last</i> element is always used as the pivot?</p>
+<ol>
+  <li data-why="A reversed array is bad, since the smallest element is always last. But it isn’t the only one.">Only a reversed array</li>
+  <li data-right data-why="In both, the last element is the largest or the smallest one of its part, so one side is always empty.">A sorted array and a reversed array</li>
+  <li data-why="On random data the last element is as good as any other.">A random array</li>
+</ol></div>
+</section>
+
+<!-- ================================================================== 6.7 -->
+<section id="compare">
+<h2><span>6.7</span> Which one should you use?</h2>
+
+<p>Here are the new algorithms next to the better ones of the last chapter. The page counts comparisons again. (Quick sort takes the median of three here.)</p>
+
+<figure class="lab" id="lab-race">
+  <figcaption><b>Interactive 6.10</b> Fast and slow</figcaption>
+  <p class="fallback">This interactive needs JavaScript.</p>
+</figure>
+
+<div class="scroll"><table class="num roomy">
+<thead><tr><th class="name"></th><th>Insertion</th><th>Shell</th><th>Merge</th><th>Quick</th></tr></thead>
+<tbody>
+<tr><td class="name">Average time</td><td>O(<i>n</i>²)</td><td>depends on the gaps</td><td>O(<i>n</i> log <i>n</i>)</td><td>O(<i>n</i> log <i>n</i>)</td></tr>
+<tr><td class="name">Best case</td><td><b>O(<i>n</i>)</b></td><td>O(<i>n</i> log <i>n</i>)</td><td>O(<i>n</i> log <i>n</i>)</td><td>O(<i>n</i> log <i>n</i>)</td></tr>
+<tr><td class="name">Worst case</td><td>O(<i>n</i>²)</td><td>depends on the gaps</td><td><b>O(<i>n</i> log <i>n</i>)</b></td><td>O(<i>n</i>²)</td></tr>
+<tr><td class="name">Extra memory</td><td>O(1)</td><td>O(1)</td><td>O(<i>n</i>)</td><td>O(log <i>n</i>)</td></tr>
+<tr><td class="name">Stable</td><td>yes</td><td>no</td><td><b>yes</b></td><td>no</td></tr>
+</tbody></table></div>
+<dl class="rules">
+  <div><dt>A small or nearly sorted array</dt><dd>Insertion sort.</dd></div>
+  <div><dt>Order among equal items matters, or the worst case must be fast</dt><dd>Merge sort.</dd></div>
+  <div><dt>Numbers in an array, with speed as the goal</dt><dd>Quick sort, with a careful choice of the pivot.</dd></div>
+</dl>
+<p>You rarely have to choose only one. Libraries mix them. Java’s <code>Arrays.sort</code> uses a refined quick sort for numbers, where stability doesn’t matter, and a refined merge sort for objects, where it does. Both switch to insertion sort for short pieces. In Chapter 11 you will meet a third algorithm, heap sort, which is never worse than O(<i>n</i> log <i>n</i>) and still works in place.</p>
+
+<div class="check" id="q-compare">
+<p>You have to sort a list of orders by date. Orders with the same date must stay in the order in which they arrived. What do you use?</p>
+<ol>
+  <li data-why="It isn’t stable. Orders with the same date could change places.">Quick sort</li>
+  <li data-right data-why="It is stable, as long as the merge takes the element from the left half when two are equal.">Merge sort</li>
+  <li data-why="It isn’t stable either.">Shell sort</li>
+</ol></div>
+</section>
+
+<!-- ================================================================== 6.8 -->
+<section id="review">
+<h2><span>6.8</span> Review and practice</h2>
+
+
+<h3>The chapter in eight sentences</h3>
+<ul class="recap">
+  <li>Two sorted arrays can be merged in O(<i>n</i>) by comparing only their front elements.</li>
+  <li>Merge sort splits the array in half, sorts both halves recursively, and merges them.</li>
+  <li>There are log₂ <i>n</i> levels with <i>n</i> steps each, so it is always O(<i>n</i> log <i>n</i>).</li>
+  <li>It is stable, but needs a helper array of size <i>n</i>.</li>
+  <li>Partitioning puts smaller elements left of the pivot and larger ones right of it, in place and in O(<i>n</i>).</li>
+  <li>Quick sort partitions first and then sorts both parts, so there is nothing to combine.</li>
+  <li>With bad pivots it is O(<i>n</i>²), so choose them at random or by the median of three.</li>
+  <li>No sort that works by comparing can beat O(<i>n</i> log <i>n</i>).</li>
+</ul>
+
+<h3>Write it yourself</h3>
+
+<figure class="lab" id="lab-write">
+  <figcaption><b>Interactive 6.11</b> Merge, sort, partition, select</figcaption>
+  <p class="fallback">This interactive needs JavaScript.</p>
+</figure>
+
+
+<h3>Practice problems</h3>
+
+<ol class="problems">
+<li><p>Merge 5, 12, 23, 30, 42, 65 with 3, 8, 35, 47, 77, 81. How many comparisons do you make?</p>
+<details><summary>Solution</summary><p>3, 5, 8, 12, 23, 30, 35, 42, 47, 65, 77, 81. After 65 is taken, the first array is empty, and 77 and 81 are copied without comparing. So 10 comparisons for 12 elements.</p></details></li>
+
+<li><p>Draw the splits and merges of merge sort for 13, 62, 44, 77, 4, 80, 53, 35.</p>
+<details><summary>Solution</summary><p>It splits into 13 62 44 77 and 4 80 53 35, then into pairs, then into single elements. Merging gives 13 62, 44 77, 4 80, 35 53. Then 13 44 62 77 and 4 35 53 80. Finally 4 13 35 44 53 62 77 80.</p></details></li>
+
+<li><p>How many times is <code>merge</code> called when merge sort sorts 8 elements? And <i>n</i> elements?</p>
+<details><summary>Solution</summary><p>4 + 2 + 1 = 7. In general <i>n</i> − 1, because each merge reduces the number of separate pieces by one, from <i>n</i> to 1.</p></details></li>
+
+<li><p>Partition 42, 8, 65, 23, 77, 12, 35 with the first element as the pivot. Write down each swap.</p>
+<details><summary>Solution</summary><p><code>big</code> stops at 65 and <code>small</code> at 35: swap them, giving 42, 8, 35, 23, 77, 12, 65. Then <code>big</code> stops at 77 and <code>small</code> at 12: swap them, giving 42, 8, 35, 23, 12, 77, 65. Now the indexes pass each other, with <code>small</code> at 12. Swap the pivot with it: 12, 8, 35, 23, 42, 77, 65.</p></details></li>
+
+<li><p>An array of <i>n</i> elements is sorted, and quick sort always uses the first element as the pivot. How many comparisons does it make, about? How many for <i>n</i> = 10,000?</p>
+<details><summary>Solution</summary><p>About <i>n</i>(<i>n</i> − 1)/2, because one side is always empty. For 10,000 elements that is about 50 million, against roughly 130,000 for merge sort.</p></details></li>
+
+<li><p>Is quick sort stable? Give a small example.</p>
+<details><summary>Solution</summary><p>No. Take 5a, 7, 5b with pivot 5a. <code>big</code> stops at 7 and <code>small</code> at 5b, and they are swapped: 5a, 5b, 7. Then the pivot is swapped with <code>small</code>: 5b, 5a, 7. The two fives have changed places.</p></details></li>
+
+<li><p>In the <code>merge</code> method, somebody writes <code>help[i] &lt; help[j]</code> instead of <code>&lt;=</code>. Is the result still sorted? What changes?</p>
+<details><summary>Solution</summary><p>It is still sorted. But when two elements are equal, the one from the right half goes first now, so the sort isn’t stable any more.</p></details></li>
+
+<li><p>You only need the 10 smallest of a million numbers, in any order. How can partitioning help without sorting everything?</p>
+<details><summary>Solution</summary><p>Partition. If the pivot lands at index 9 or 10, the 10 smallest are to its left (including the pivot in the first case). If it lands further right, continue only in the left part. Otherwise continue only in the right part. Only one side is ever processed, so on average it takes O(<i>n</i>). This is called <i>quickselect</i>.</p></details></li>
+
+<li><p>How would you merge <i>k</i> sorted arrays with <i>n</i> elements in total? What does your method cost?</p>
+<details><summary>Solution</summary><p>Merge them in pairs, like the levels of merge sort. That gives log₂ <i>k</i> rounds with <i>n</i> steps each, O(<i>n</i> log <i>k</i>). Merging them one after the other would copy the early elements again and again, up to <i>k</i> times: O(<i>n</i> <i>k</i>).</p></details></li>
+
+<li><p>Merge sort without recursion: first merge neighbors into pairs, then pairs into groups of four, and so on. Does this change the Big-O? What does it save?</p>
+<details><summary>Solution</summary><p>It is still O(<i>n</i> log <i>n</i>): the same merges, in a different order. It saves the call stack. This version is called bottom-up merge sort.</p></details></li>
+</ol>
+
+<nav class="next" aria-label="Chapters"><a href="chapter-05.html">Previous: Chapter 5, Binary Search &amp; Basic Sorting</a><a href="index.html">All chapters</a><a href="chapter-07.html">Next: Chapter 7, Non-Comparative Sorting</a></nav>
+</section>
+
+</main>
+</div>
+
+<script src="js/java.js"></script>
+<script src="js/widgets.js"></script>
+<script src="js/memory.js"></script>
+<script src="js/labs.js"></script>
+<script src="js/chapter-06.js"></script>
+</body>
+</html>

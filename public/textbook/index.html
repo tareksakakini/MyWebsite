@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<script>if (location.pathname === "/textbook") location.replace("/textbook/index.html" + location.search + location.hash);</script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Data structures textbook</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;600&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&display=swap">
+<link rel="stylesheet" href="css/book.css">
+</head>
+<body>
+<header class="cover"><div class="coverin">
+  <h1>Data Structures and Algorithm Analysis</h1>
+  <p>An interactive textbook. Read a little, then try it: every chapter has running Java code and data structures you can poke at.</p>
+  <a class="go" href="chapter-01.html">Start Chapter 1</a>
+</div></header>
+<main class="contents">
+  <h2>Chapters</h2>
+  <ol id="chapters"></ol>
+</main>
+<script>
+{
+/* To open a chapter, write chapter-NN.html and add file: "chapter-NN.html" to its row.
+   art is a small line drawing on a 104 by 64 canvas. */
+const box = (x, y, w = 18, h = 18) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="3"/>`, dot = (x, y, r = 6) => `<circle cx="${x}" cy="${y}" r="${r}"/>`, full = (x, y, r = 6) => `<circle class="f" cx="${x}" cy="${y}" r="${r}"/>`, line = d => `<path d="${d}"/>`;
+const chapters = [
+  {t: "Algorithm Analysis", file: "chapter-01.html", n: 12, art: line("M4 60H98M4 58C40 57 52 40 60 4M4 58C50 54 74 34 92 12M4 58L98 38M4 58C20 50 60 49 98 48")},
+  {t: "Linked Lists", file: "chapter-02.html", n: 11, art: box(3, 23) + box(43, 23) + box(83, 23) + line("M21 32H42M37 27l5 5-5 5M61 32H82M77 27l5 5-5 5")},
+  {t: "Stacks & Queues", file: "chapter-03.html", n: 12, art: line("M4 8V60H38V8") + line("M10 52H32M10 42H32M10 32H32M54 24H100M54 46H100M62 29V41M72 29V41M82 29V41")},
+  {t: "Recursion", file: "chapter-04.html", n: 12, art: box(3, 3, 98, 58) + box(17, 11, 70, 42) + box(31, 19, 42, 26) + box(43, 27, 18, 10)},
+  {t: "Binary Search & Basic Sorting", file: "chapter-05.html", n: 12, art: line("M6 60V48M20 60V40M34 60V34M48 60V26M62 60V20M76 60V12M90 60V5")},
+  {t: "Recursive Sorting", file: "chapter-06.html", n: 11, art: box(22, 3, 60, 13) + box(6, 26, 40, 13) + box(58, 26, 40, 13) + box(22, 48, 60, 13) + line("M42 16L30 26M62 16L74 26M30 39L42 48M74 39L62 48")},
+  {t: "Non-Comparative Sorting", file: "chapter-07.html", n: 11, art: line("M4 26V60H28V26M39 26V60H63V26M74 26V60H98V26") + full(16, 52, 5) + full(16, 40, 5) + full(51, 52, 5) + full(86, 52, 5) + full(86, 40, 5) + full(86, 28, 5) + full(51, 10, 5)},
+  {t: "Trees", file: "chapter-08.html", n: 12, art: line("M52 12L20 34M52 12V34M52 12L84 34M20 34L8 56M20 34L32 56M84 34V56") + full(52, 10) + full(20, 34) + full(52, 34) + full(84, 34) + full(8, 56) + full(32, 56) + full(84, 56)},
+  {t: "Binary Search Trees", file: "chapter-09.html", n: 11, art: line("M52 10L28 32M52 10L76 32M28 32L14 54M28 32L42 54M76 32L90 54") + full(52, 10) + full(28, 32) + full(76, 32) + full(14, 54) + full(42, 54) + full(90, 54)},
+  {t: "Balanced Trees", file: "chapter-10.html", n: 12, art: line("M52 6V40M20 24H84M20 24L8 46H32ZM84 24L72 46H96ZM38 58H66M52 40V58") + full(52, 6, 5)},
+  {t: "Heaps & Priority Queues", file: "chapter-11.html", n: 12, art: line("M52 4L98 58H6ZM36 23H68M21 41H83") + full(52, 15, 4)},
+  {t: "Sets & Union-Find", file: "chapter-12.html", n: 12, art: dot(38, 32, 26) + dot(66, 32, 26) + full(52, 32, 4) + full(26, 32, 4) + full(78, 32, 4)},
+  {t: "Graphs", file: "chapter-13.html", n: 12, art: line("M12 14L50 8L92 24L70 54L22 50ZM50 8L70 54M12 14L70 54M22 50L92 24") + full(12, 14) + full(50, 8) + full(92, 24) + full(70, 54) + full(22, 50)},
+  {t: "Minimum Spanning Trees", file: "chapter-14.html", n: 11, art: line("M12 14L50 8L92 24M50 8L22 50L70 54") + full(12, 14) + full(50, 8) + full(92, 24) + full(70, 54) + full(22, 50)},
+  {t: "Shortest Path", file: "chapter-15.html", n: 11, art: line("M10 54L36 40L56 50L74 24L94 10") + full(10, 54) + dot(36, 40, 4) + dot(56, 50, 4) + dot(74, 24, 4) + full(94, 10)},
+  {t: "Hashing", file: "chapter-16.html", n: 14, art: line("M22 12H4M22 32H4M22 52H4M30 12L62 50M30 32L62 14M30 52L62 32") + box(66, 4, 34, 18) + box(66, 23, 34, 18) + box(66, 42, 34, 18)},
+];
+document.getElementById("chapters").innerHTML = chapters.map((c, i) => {
+  const inside = `<svg viewBox="0 0 104 64" aria-hidden="true">${c.art}</svg><b>${i + 1}. ${c.t.replace("&", "&amp;")}</b><small>${c.file ? c.n + " interactives" : "Coming soon"}</small>`;
+  return `<li>${c.file ? `<a href="${c.file}">${inside}</a>` : `<div>${inside}</div>`}</li>`;
+}).join("");
+}
+</script>
+</body>
+</html>

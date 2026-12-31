@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chapter 14: Minimum Spanning Trees</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;600&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&display=swap">
+<link rel="stylesheet" href="css/book.css">
+</head>
+<body>
+<a class="skip" href="#spanning">Skip to the text</a>
+<header class="opener">
+  <nav class="top" aria-label="Book"><a href="index.html">Data Structures and Algorithm Analysis</a><span>An interactive textbook</span></nav>
+  <div class="openergrid">
+    <div>
+      <p class="chapno">Chapter 14</p>
+      <h1>Minimum Spanning Trees</h1>
+      <p class="lead">You have to connect a number of cities, and every road costs money. Which roads do you build? The number of possible answers is astronomical. Still, two very simple methods find the best one, by always grabbing the cheapest thing in sight.</p>
+    </div>
+    <div id="opener" class="curves chainart" role="img" aria-label="Six dots with many thin lines between them. Five thick lines connect all dots."></div>
+  </div>
+</header>
+
+<div class="shell">
+<details id="menu" open>
+  <summary>In this chapter</summary>
+  <nav id="toc" aria-label="Sections of this chapter">
+    <a href="#spanning"><b>14.1</b> Spanning trees</a>
+    <a href="#brute"><b>14.2</b> Try them all?</a>
+    <a href="#kruskal"><b>14.3</b> Kruskal</a>
+    <a href="#code"><b>14.4</b> Kruskal’s code</a>
+    <a href="#why"><b>14.5</b> Why it works</a>
+    <a href="#prim"><b>14.6</b> Prim</a>
+    <a href="#primcode"><b>14.7</b> Prim’s code</a>
+    <a href="#grow"><b>14.8</b> Side by side</a>
+    <a href="#review"><b>14.9</b> Review and practice</a>
+  </nav>
+</details>
+
+<main>
+
+<!-- ================================================================== 14.1 -->
+<section id="spanning">
+<h2><span>14.1</span> Just enough edges</h2>
+
+<p>Take a connected graph and remove as many edges as you can, without cutting any vertex off. What remains is a <dfn>spanning tree</dfn>. It contains <b>all vertices</b> of the graph, it is connected, and it has no cycle, because in a cycle there would still be an edge to remove. You know from the last chapter how many edges that leaves: with <i>n</i> vertices, always <i>n</i> − 1.</p>
+<p>Most graphs have more than one spanning tree. Here is a small one with four vertices and five edges. Can you find them all?</p>
+
+<figure class="lab" id="lab-pick">
+  <figcaption><b>Interactive 14.1</b> Find all spanning trees</figcaption>
+  <p class="fallback">This interactive needs JavaScript.</p>
+</figure>
+
+<p>If the edges have weights, the trees are not equally good. The weight of a tree is the sum of the weights of its edges, and the lightest one is called the <dfn>minimum spanning tree</dfn>, or MST. If you want to connect all cities with roads, or all computers with cables, and pay as little as possible, this is what you need.</p>
+<p>If all edges have the same weight, there is nothing to do. All spanning trees have <i>n</i> − 1 edges, so all of them are equally heavy, and DFS or BFS will find you one.</p>
+
+<div class="check" id="q-spanning">
+<p>A spanning tree of a graph is given. You add one more edge of the graph to it. What do you get?</p>
+<ol>
+  <li data-why="A spanning tree always has exactly n − 1 edges, and now there is one more.">Another spanning tree</li>
+  <li data-right data-why="The two ends of the new edge were connected by exactly one path. Together with the new edge, it is a cycle. If you remove any other edge of this cycle, you get another spanning tree. This little exchange will be important.">A graph with exactly one cycle</li>
+  <li data-why="Adding an edge never disconnects anything.">A graph that isn’t connected</li>
+</ol></div>
+</section>
+
+<!-- ================================================================== 14.2 -->
+<section id="brute">
+<h2><span>14.2</span> Try them all?</h2>
+
+<p>Four vertices were easy. So why not let a computer list all spanning trees and take the lightest? Because there are too many. In a complete graph with <i>n</i> vertices, there are exactly <i>n</i><sup><i>n</i>−2</sup> of them.</p>
+
+<figure class="lab" id="lab-count">
+  <figcaption><b>Interactive 14.2</b> How long would it take?</figcaption>
+  <p class="fallback">This interactive needs JavaScript.</p>
+</figure>
+
+<p>This is even worse than exponential. The base grows together with the exponent. So we need an idea.</p>
+<p>Before you read on, try it by hand. Which edges do you pick first?</p>
+
+<figure class="lab" id="lab-own">
+  <figcaption><b>Interactive 14.3</b> Build a light tree</figcaption>
+  <p class="fallback">This interactive needs JavaScript.</p>
+</figure>
+
+
+<div class="check" id="q-brute">
+<p>How many spanning trees does a complete graph with 5 vertices have?</p>
+<ol>
+  <li data-why="This is 5², but the exponent is n − 2 = 3.">25</li>
+  <li data-right data-why="5 to the power of 5 − 2 is 5³ = 125.">125</li>
+  <li data-why="That is the number of edges.">10</li>
+</ol></div>
+</section>
+
+<!-- ================================================================== 14.3 -->
+<section id="kruskal">
+<h2><span>14.3</span> Kruskal: the lightest edge first</h2>
+
+<p>You have probably started with the edges of weight 1. That is a good instinct, and there is an algorithm that does nothing else. Joseph Kruskal published it in 1956.</p>
+<dl class="rules">
+  <div><dt>Start</dt><dd>Sort all edges by weight. At first, the tree is empty, and each vertex is on its own.</dd></div>
+  <div><dt>Repeat</dt><dd>Take the next edge from the list. If it connects two parts that weren’t connected before, keep it. If both of its ends are in the same part already, it would close a cycle, so throw it away.</dd></div>
+  <div><dt>Stop</dt><dd>When you have <i>n</i> − 1 edges.</dd></div>
+</dl>
+
+<figure class="lab" id="lab-kruskal">
+  <figcaption><b>Interactive 14.4</b> Keep it or throw it away</figcaption>
+  <p class="fallback">This interactive needs JavaScript.</p>
+</figure>
+
+<p>In between, you don’t have a tree, but a forest of many small trees. They grow and merge, until only one is left.</p>
+<p>It is remarkable how little this algorithm thinks. It never looks ahead, and it never takes anything back. An algorithm that always does what looks best right now is called <dfn>greedy</dfn>. For many problems, being greedy is a mistake. Here it leads to the best possible result, and we will see why.</p>
+
+<div class="check" id="q-kruskal">
+<p>In Kruskal’s algorithm, an edge was thrown away because it closed a cycle. Could it become useful later?</p>
+<ol>
+  <li data-why="Kruskal’s algorithm never removes an edge.">Yes, if one of the edges in the cycle is removed</li>
+  <li data-right data-why="Parts only merge. They are never split.">No. Both ends are in the same part, and that will never change</li>
+  <li data-why="In a connected graph, there are always enough other edges.">Yes, if no other edge is left</li>
+</ol></div>
+</section>
+
+<!-- ================================================================== 14.4 -->
+<section id="code">
+<h2><span>14.4</span> The part that needs care</h2>
+
+<p>How does the program know whether both ends are in the same part? It could run a DFS for each edge, but that would take O(<i>V</i>) every time. You already have something better. The parts are disjoint sets that only merge. That is a job for <b>union-find</b>.</p>
+
+<figure class="lab" id="lab-kcode">
+  <figcaption><b>Interactive 14.5</b> Kruskal’s algorithm</figcaption>
+  <p class="fallback">This interactive needs JavaScript.</p>
+</figure>
+
+<p>(The vertices are numbered here: A is 0, B is 1, and so on.)</p>
+<p>How long does it take? Sorting the edges is O(<i>E</i> log <i>E</i>). After that, there are at most 2<i>E</i> calls of <code>find</code> and <i>V</i> − 1 unions, and each of them is practically constant. So sorting is the most expensive part. And because <i>E</i> is less than <i>V</i>², log <i>E</i> is less than 2 log <i>V</i>. So we can also write <b>O(<i>E</i> log <i>V</i>)</b>.</p>
+
+<div class="check" id="q-code">
+<p>The edges come sorted already. How fast is Kruskal’s algorithm then?</p>
+<ol>
+  <li data-why="The logarithm came from the sorting.">Still O(E log V)</li>
+  <li data-right data-why="Only the union-find operations are left, and with both tricks, they take practically constant time.">Almost O(E)</li>
+  <li data-why="It may have to look at every edge.">O(V)</li>
+</ol></div>
+</section>
+
+<!-- ================================================================== 14.5 -->
+<section id="why">
+<h2><span>14.5</span> Why being greedy works</h2>
+
+<p>Divide the vertices into two groups, in any way you like. This is called a <dfn>cut</dfn>. Some edges have one end in each group. They cross the cut. Every spanning tree needs at least one of them, or else the two groups wouldn’t be connected.</p>
+<div class="def">
+<p>The lightest edge that crosses a cut always belongs to a minimum spanning tree.</p>
+</div>
+
+<figure class="lab" id="lab-cut">
+  <figcaption><b>Interactive 14.6</b> Cut the graph in two</figcaption>
+  <p class="fallback">This interactive needs JavaScript.</p>
+</figure>
+
+<p>Here is the reason. Imagine a spanning tree that doesn’t use this lightest edge, let’s call it <i>e</i>. Add it. Now there is a cycle, and it crosses the cut on <i>e</i>. A cycle that crosses over has to come back somewhere, so it contains another edge <i>f</i> that crosses the cut. Remove <i>f</i>. You have a spanning tree again, and it isn’t heavier, because <i>e</i> is not heavier than <i>f</i>. So you never lose anything by using <i>e</i>.</p>
+<p>Now look at Kruskal’s algorithm again. When it keeps an edge, take one of the two parts that the edge connects as the first group, and everything else as the second. No lighter edge crosses this cut, because it would have been kept before. So every edge that is kept is a safe choice.</p>
+
+<details class="aside"><summary>Is there only one?</summary>
+<p>If all weights are different, there is exactly one minimum spanning tree. If some are equal, there can be several, but all of them have the same total weight.</p>
+</details>
+
+<div class="check" id="q-why">
+<p>The heaviest edge of a graph is a bridge: without it, the graph falls apart. Is it in the minimum spanning tree?</p>
+<ol>
+  <li data-right data-why="It is the only edge that crosses the cut between the two sides, so it is also the lightest one there.">Yes, in every spanning tree</li>
+  <li data-why="Being heavy isn’t forbidden if there is no other way.">No, because it is the heaviest</li>
+  <li data-why="No spanning tree can do without a bridge.">Only if there are several minimum spanning trees</li>
+</ol></div>
+</section>
+
+<!-- ================================================================== 14.6 -->
+<section id="prim">
+<h2><span>14.6</span> Prim: grow a single tree</h2>
+
+<p>There is another way to be greedy. Instead of collecting pieces all over the map, begin at one vertex and let a single tree grow.</p>
+<dl class="rules">
+  <div><dt>Start</dt><dd>Pick any vertex. This is the tree.</dd></div>
+  <div><dt>Repeat</dt><dd>Look at all edges that lead from the tree to a vertex outside. Take the lightest one, and the new vertex with it.</dd></div>
+  <div><dt>Stop</dt><dd>When all vertices are in the tree.</dd></div>
+</dl>
+
+<figure class="lab" id="lab-prim">
+  <figcaption><b>Interactive 14.7</b> Grow the tree</figcaption>
+  <p class="fallback">This interactive needs JavaScript.</p>
+</figure>
+
+<p>There are no cycles to worry about, because we only look at edges that lead to new vertices. And you have just learned why it works: the tree is one group, everything else is the other, and we always take the lightest edge that crosses this cut.</p>
+<p>This is <dfn>Prim’s algorithm</dfn>, published by Robert C. Prim in 1957. It turned out later that the Czech mathematician Vojtěch Jarník had described it in 1930, so it is also called the Prim-Jarník algorithm.</p>
+
+<div class="check" id="q-prim">
+<p>Does the result of Prim’s algorithm depend on the start vertex?</p>
+<ol>
+  <li data-why="Every step is safe, no matter where you begin.">Yes, a bad start leads to a heavier tree</li>
+  <li data-right data-why="If all weights are different, it is even exactly the same tree. With equal weights, it can be a different one of the same weight.">The order of the edges does, but the total weight is always the same</li>
+  <li data-why="Any vertex will do.">Yes, you have to start at an end of the lightest edge</li>
+</ol></div>
+</section>
+
+<!-- ================================================================== 14.7 -->
+<section id="primcode">
+<h2><span>14.7</span> Who is closest to the tree?</h2>
+
+<p>In every step, the program needs the lightest edge that leaves the tree. There are two good ways to find it.</p>
+<dl class="rules">
+  <div><dt>With an array</dt><dd>For each vertex outside, remember the lightest edge that connects it to the tree. To choose, look through all of them. When a new vertex joins, its edges may offer better connections.</dd></div>
+  <div><dt>With a heap</dt><dd>Put every edge that leaves the tree into a min-heap. The next one is always at the root.</dd></div>
+</dl>
+<p>With the heap there is a small problem. When a vertex joins the tree, other edges to the same vertex may still be in the heap. Finding and removing them would be slow. So we use a trick: just leave them there. If one of them comes out later, its vertex is in the tree already, and we ignore it.</p>
+
+<figure class="lab" id="lab-pcode">
+  <figcaption><b>Interactive 14.8</b> Prim’s algorithm, in two versions</figcaption>
+  <p class="fallback">This interactive needs JavaScript.</p>
+</figure>
+
+<div class="scroll"><table class="num">
+<thead><tr><th class="name"></th><th>Time</th><th>Best for</th></tr></thead>
+<tbody>
+<tr><td class="name">Kruskal, with union-find</td><td>O(<i>E</i> log <i>V</i>)</td><td>sparse graphs, or edges that are sorted already</td></tr>
+<tr><td class="name">Prim, with an array</td><td>O(<i>V</i>²)</td><td>dense graphs</td></tr>
+<tr><td class="name">Prim, with a heap and adjacency lists</td><td>O(<i>E</i> log <i>V</i>)</td><td>sparse graphs</td></tr>
+</tbody></table></div>
+<p>(The lab uses an adjacency matrix in both versions, to keep the code short. With a matrix, finding the neighbors alone takes O(<i>V</i>²).)</p>
+
+<div class="check" id="q-primcode">
+<p>A graph has 10,000 vertices and is complete. Which version is the best?</p>
+<ol>
+  <li data-why="There are about 50 million edges, and they would have to be sorted first.">Kruskal’s algorithm</li>
+  <li data-why="The heap would hold millions of edges, and each one costs a logarithm.">Prim’s algorithm with a heap</li>
+  <li data-right data-why="O(V²) is about 100 million simple steps. That is as good as it gets, since there are nearly that many entries to look at.">Prim’s algorithm with an array</li>
+</ol></div>
+</section>
+
+<!-- ================================================================== 14.8 -->
+<section id="grow">
+<h2><span>14.8</span> Side by side</h2>
+
+<p>Both algorithms are greedy, and both are right. But it is fun to see how differently they work. Here, the vertices are points on a map. Every pair of points is connected, and the weight is the distance.</p>
+
+<figure class="lab" id="lab-grow">
+  <figcaption><b>Interactive 14.9</b> Kruskal and Prim on the same map</figcaption>
+  <p class="fallback">This interactive needs JavaScript.</p>
+</figure>
+
+
+<h3>A useful side effect</h3>
+<p>What if you stop Kruskal’s algorithm early? If you stop when three parts are left, you have divided the points into three groups, and points that are close together are in the same one. Finding groups like this in data is called <dfn>clustering</dfn>. It is used to sort customers, stars, genes and pictures.</p>
+
+<figure class="lab" id="lab-clusters">
+  <figcaption><b>Interactive 14.10</b> Stop early and find groups</figcaption>
+  <p class="fallback">This interactive needs JavaScript.</p>
+</figure>
+
+
+<div class="check" id="q-grow">
+<p>You run Kruskal’s algorithm on 50 points and stop when 4 parts are left. How many edges have been kept?</p>
+<ol>
+  <li data-why="That would be the finished tree with a single part.">49</li>
+  <li data-right data-why="There were 50 parts at the beginning, and each edge that is kept makes it one less.">46</li>
+  <li data-why="This is the number of parts, not of edges.">4</li>
+</ol></div>
+</section>
+
+<!-- ================================================================== 14.9 -->
+<section id="review">
+<h2><span>14.9</span> Review and practice</h2>
+
+
+<h3>The chapter in eight sentences</h3>
+<ul class="recap">
+  <li>A spanning tree connects all vertices of a graph with <i>n</i> − 1 edges and without cycles.</li>
+  <li>A minimum spanning tree is one with the smallest total weight.</li>
+  <li>A complete graph has <i>n</i><sup><i>n</i>−2</sup> spanning trees, so trying them all is hopeless.</li>
+  <li>Kruskal’s algorithm goes through the edges from light to heavy and keeps each one that connects two different parts.</li>
+  <li>It uses union-find to recognize cycles, and its time is O(<i>E</i> log <i>V</i>), because of the sorting.</li>
+  <li>Prim’s algorithm grows a single tree and always takes the lightest edge that leads out of it.</li>
+  <li>With an array it takes O(<i>V</i>²), which is good for dense graphs, and with a heap O(<i>E</i> log <i>V</i>), which is good for sparse ones.</li>
+  <li>Both are greedy, and they are correct because the lightest edge across any cut is always a safe choice.</li>
+</ul>
+
+<h3>Write it yourself</h3>
+
+<figure class="lab" id="lab-write">
+  <figcaption><b>Interactive 14.11</b> Connecting at the lowest price</figcaption>
+  <p class="fallback">This interactive needs JavaScript.</p>
+</figure>
+
+
+<h3>Practice problems</h3>
+
+<ol class="problems">
+<li><p>A graph has 15 vertices and 40 edges and is connected. How many edges do you have to remove to get a spanning tree?</p>
+<details><summary>Solution</summary><p>A spanning tree has 14 edges, so 26 have to go.</p></details></li>
+
+<li><p>The edges are P-Q 3, P-R 5, Q-R 4, Q-S 8, R-S 6, R-T 9 and S-T 2. Which edges does Kruskal’s algorithm keep, and in which order? What is the total weight?</p>
+<details><summary>Solution</summary><p>S-T (2), P-Q (3) and Q-R (4). P-R (5) would close the cycle P, Q, R. Then R-S (6) connects everything. The total is 2 + 3 + 4 + 6 = 15.</p></details></li>
+
+<li><p>Run Prim’s algorithm on the same graph, starting at T.</p>
+<details><summary>Solution</summary><p>S-T (2), R-S (6), Q-R (4), P-Q (3). The order is different, but it is the same tree. In step 2, R-S (6) is lighter than Q-S (8) and R-T (9).</p></details></li>
+
+<li><p>You add 10 to the weight of every edge. Does the minimum spanning tree change? What if you multiply every weight by 2?</p>
+<details><summary>Solution</summary><p>Neither changes it. Every spanning tree has the same number of edges, so adding 10 makes each one heavier by 10(<i>n</i> − 1). Doubling the weights doubles every total. The lightest one stays the lightest.</p></details></li>
+
+<li><p>How do you find the <i>maximum</i> spanning tree, the heaviest one?</p>
+<details><summary>Solution</summary><p>Go through the edges from heavy to light, and otherwise do the same. Or put a minus sign in front of each weight and look for the minimum.</p></details></li>
+
+<li><p>Can the lightest edge of a graph be missing from a minimum spanning tree?</p>
+<details><summary>Solution</summary><p>If there is only one edge with this weight, no. Take the cut that has one of its ends alone on one side: it is the lightest edge that crosses it, and the only one with this weight, so leaving it out would make the tree heavier. If several edges share the smallest weight, some of them can be missing, for example if three of them form a triangle.</p></details></li>
+
+<li><p>Two cities are already connected by a road, and it costs nothing to use it. How do you find the cheapest way to connect all cities now?</p>
+<details><summary>Solution</summary><p>Give this edge the weight 0 and run any of the algorithms. Or merge the two cities with a union before you start with Kruskal’s algorithm.</p></details></li>
+
+<li><p>What happens if you run Kruskal’s algorithm on a graph that isn’t connected? And Prim’s?</p>
+<details><summary>Solution</summary><p>Kruskal’s algorithm runs out of edges before it has <i>n</i> − 1 of them. It leaves a minimum spanning tree for each component. Prim’s algorithm only finds the tree of the component where it started.</p></details></li>
+
+<li><p>A graph has a minimum spanning tree <i>T</i>. Now one edge that isn’t in <i>T</i> becomes lighter. How can you repair the tree quickly?</p>
+<details><summary>Solution</summary><p>Add the edge to <i>T</i>. This closes exactly one cycle. Remove the heaviest edge of the cycle. It takes O(<i>V</i>) to find the cycle with a DFS in the tree.</p></details></li>
+
+<li><p>Is the path from <i>a</i> to <i>b</i> in a minimum spanning tree always the shortest path between them in the graph?</p>
+<details><summary>Solution</summary><p>No. Take a triangle with the weights 2, 2 and 3. The tree uses the two edges of weight 2. So the way between the ends of the third edge has length 4 in the tree, but 3 in the graph. This is the subject of the next chapter.</p></details></li>
+</ol>
+
+<nav class="next" aria-label="Chapters"><a href="chapter-13.html">Previous: Chapter 13, Graphs</a><a href="index.html">All chapters</a><a href="chapter-15.html">Next: Chapter 15, Shortest Path</a></nav>
+</section>
+
+</main>
+</div>
+
+<script src="js/java.js"></script>
+<script src="js/widgets.js"></script>
+<script src="js/memory.js"></script>
+<script src="js/labs.js"></script>
+<script src="js/tree.js"></script>
+<script src="js/graph.js"></script>
+<script src="js/chapter-14.js"></script>
+</body>
+</html>

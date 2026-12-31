@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chapter 11: Heaps &amp; Priority Queues</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;600&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&display=swap">
+<link rel="stylesheet" href="css/book.css">
+</head>
+<body>
+<a class="skip" href="#rule">Skip to the text</a>
+<header class="opener">
+  <nav class="top" aria-label="Book"><a href="index.html">Data Structures and Algorithm Analysis</a><span>An interactive textbook</span></nav>
+  <div class="openergrid">
+    <div>
+      <p class="chapno">Chapter 11</p>
+      <h1>Heaps &amp; Priority Queues</h1>
+      <p class="lead">Sometimes you don’t need everything in order. You only need to know what comes first. A heap keeps exactly that much order and no more, fits into a plain array, and can even sort it.</p>
+    </div>
+    <div id="opener" class="curves chainart" role="img" aria-label="A pyramid of circles with the smallest one filled in at the top."></div>
+  </div>
+</header>
+
+<div class="shell">
+<details id="menu" open>
+  <summary>In this chapter</summary>
+  <nav id="toc" aria-label="Sections of this chapter">
+    <a href="#rule"><b>11.1</b> The rule</a>
+    <a href="#add"><b>11.2</b> Adding</a>
+    <a href="#remove"><b>11.3</b> Removing</a>
+    <a href="#array"><b>11.4</b> In an array</a>
+    <a href="#code"><b>11.5</b> The whole class</a>
+    <a href="#queue"><b>11.6</b> Priority queues</a>
+    <a href="#heapify"><b>11.7</b> Heapify</a>
+    <a href="#sort"><b>11.8</b> Heap sort</a>
+    <a href="#compare"><b>11.9</b> Compared</a>
+    <a href="#review"><b>11.10</b> Review and practice</a>
+  </nav>
+</details>
+
+<main>
+
+<!-- ================================================================== 11.1 -->
+<section id="rule">
+<h2><span>11.1</span> Just enough order</h2>
+
+<p>An emergency room doesn’t treat patients in the order they arrive. An operating system doesn’t run programs in the order they were started. In both cases there is a crowd of waiting items, new ones keep coming, and the only question is: <i>who is next?</i></p>
+<p>A search tree could answer that. But it also keeps all the others in order, and that is work nobody asked for. A <dfn>heap</dfn> does less. It is a binary tree with two rules:</p>
+<dl class="rules">
+  <div><dt>Order</dt><dd>No node is smaller than its parent. So the smallest value of all is at the root. This is a <dfn>min-heap</dfn>. In a <dfn>max-heap</dfn>, it is the other way around: no node is larger than its parent, and the largest value is at the root.</dd></div>
+  <div><dt>Shape</dt><dd>The tree is complete. All levels are full, except perhaps the last one, and that is filled from left to right.</dd></div>
+</dl>
+<p>The order rule only goes up and down. There is no rule for left and right. Two brothers can stand in any order, and a value on the third level can be larger than one on the fourth, as long as they are in different branches.</p>
+
+<figure class="lab" id="lab-check">
+  <figcaption><b>Interactive 11.1</b> Is it a heap?</figcaption>
+  <p class="fallback">This interactive needs JavaScript.</p>
+</figure>
+
+<p>The shape rule means that a heap can’t degenerate the way a search tree can. A heap with <i>n</i> nodes always has the height ⌊log₂ <i>n</i>⌋. There are no rotations, no colors and no stored heights. The shape is simply never allowed to be anything else.</p>
+
+<details class="aside"><summary>A word with two meanings</summary>
+<p>In Chapter 4, the heap was the part of memory where Java keeps its objects. That has nothing to do with this heap. It is only the same word.</p>
+</details>
+
+<div class="check" id="q-rule">
+<p>Where can the <i>largest</i> value of a min-heap with 100 different values be?</p>
+<ol>
+  <li data-why="The last place is only the next one in the filling order. Any leaf can hold the largest value.">Always in the last place</li>
+  <li data-right data-why="It can’t have children, because they would have to be larger. Beyond that, nothing is known, so you would have to look at all 50 leaves.">In any of the leaves</li>
+  <li data-why="A node with children can’t be the largest, because its children are larger.">Anywhere except at the root</li>
+</ol></div>
+</section>
+
+<!-- ================================================================== 11.2 -->
+<section id="add">
+<h2><span>11.2</span> Adding a value</h2>
+
+<p>A new value can go to only one place without breaking the shape: the next free place in the last level. There it may be smaller than its parent, and that breaks the order. So let it rise. Compare it with its parent, and if it is smaller, swap the two. Repeat until the parent is not larger, or until the value has reached the root. This is called <dfn>up-heap</dfn>.</p>
+
+<figure class="lab" id="lab-up">
+  <figcaption><b>Interactive 11.2</b> Add values to a min-heap</figcaption>
+  <p class="fallback">This interactive needs JavaScript.</p>
+</figure>
+
+<p>Why is the rest of the heap still fine after a swap? The old parent moves down one place. It was not larger than anything below it, so it can be the parent of its former sibling’s children as well. Only the value that rises can still be in the wrong place.</p>
+<p>The way up has at most ⌊log₂ <i>n</i>⌋ steps, so adding is <b>O(log <i>n</i>)</b>. Very often it is much shorter. Half of all nodes are leaves, and a random value usually stays near the bottom.</p>
+
+<details class="aside"><summary>Many names for the same thing</summary>
+<p>You will also find up-heap under the names <i>bubble up</i>, <i>percolate up</i>, <i>sift up</i>, <i>swim</i> and <i>heapify up</i>. Down-heap, which comes next, has just as many.</p>
+</details>
+
+<div class="check" id="q-add">
+<p>You add a value to a min-heap, and it is smaller than all values in it. How many swaps are needed if there were 1,000 values before?</p>
+<ol>
+  <li data-why="It goes to the last level first. Each swap lifts it by only one level.">1</li>
+  <li data-right data-why="It becomes node number 1,001, on level ⌊log₂ 1,001⌋ = 9, and it has to rise to level 0.">9</li>
+  <li data-why="It only meets the nodes on its way to the root, one per level.">About 500</li>
+</ol></div>
+</section>
+
+<!-- ================================================================== 11.3 -->
+<section id="remove">
+<h2><span>11.3</span> Removing the smallest</h2>
+
+<p>The smallest value is easy to find, because it is the root. But taking it out leaves a hole at the top, and the shape rule says that the tree has to lose its <i>last</i> node. So do both at once: take the value out of the root, move the last leaf into its place, and then repair the order. The value at the root is probably too large now. Let it sink. This is <dfn>down-heap</dfn>.</p>
+<p>There is one decision to make on the way: which of the two children should move up? Try it.</p>
+
+<figure class="lab" id="lab-down">
+  <figcaption><b>Interactive 11.3</b> Which child moves up?</figcaption>
+  <p class="fallback">This interactive needs JavaScript.</p>
+</figure>
+
+<p>The <b>smaller</b> child has to move up, because it becomes the parent of the other one. In a max-heap, it is the larger child.</p>
+<p>Again there is at most one swap per level, so removing the smallest value is <b>O(log <i>n</i>)</b>. Expect it to use most of these steps, because the value that sinks came from the bottom, and that is where it usually belongs.</p>
+
+<details class="aside"><summary>Removing something from the middle</summary>
+<p>The same trick works for any node, not only for the root: put the last leaf in its place and repair. But now the new value can be wrong in either direction. If it is smaller than its new parent, it has to rise, and otherwise it may have to sink. The real problem is a different one. A heap has no order that would help you to <i>find</i> a value, so the search alone takes O(<i>n</i>).</p>
+</details>
+
+<div class="check" id="q-remove">
+<p>Why don’t we fill the hole at the root with the smaller child, then fill that hole with the smaller grandchild, and so on down to a leaf?</p>
+<ol>
+  <li data-why="The order would be fine, since the smaller child always moves up.">This would break the order rule</li>
+  <li data-right data-why="The tree must lose its last node, and not just any leaf.">The hole could end up in the middle of the last level, and that breaks the shape</li>
+  <li data-why="It needs about the same number of steps.">It would need more swaps</li>
+</ol></div>
+</section>
+
+<!-- ================================================================== 11.4 -->
+<section id="array">
+<h2><span>11.4</span> A tree without links</h2>
+
+<p>Because of its shape, a heap has no surprises. If you know how many nodes there are, you know exactly where they are. So number them level by level, from left to right, and write them into an array in this order. Then you can throw the links away. The place of every parent and every child can be computed.</p>
+
+<figure class="lab" id="lab-index">
+  <figcaption><b>Interactive 11.4</b> One heap, two pictures</figcaption>
+  <p class="fallback">This interactive needs JavaScript.</p>
+</figure>
+
+<div class="scroll"><table class="num">
+<thead><tr><th class="name">From the node at index <i>i</i></th><th>If the root is at index 0</th><th>If the root is at index 1</th></tr></thead>
+<tbody>
+<tr><td class="name">Parent</td><td>(<i>i</i> − 1) / 2</td><td><i>i</i> / 2</td></tr>
+<tr><td class="name">Left child</td><td>2<i>i</i> + 1</td><td>2<i>i</i></td></tr>
+<tr><td class="name">Right child</td><td>2<i>i</i> + 2</td><td>2<i>i</i> + 1</td></tr>
+</tbody></table></div>
+<p>The divisions are integer divisions, so the remainder is dropped. Counting from 1 gives nicer formulas, and some programmers leave index 0 unused for that reason. We will count from 0, as arrays do.</p>
+<p>This saves more than the memory for two links per node. Neighbors in an array are next to each other in memory, which makes them fast to reach. And finding the last leaf, which would be a bit tricky with links, is trivial: it is the last element.</p>
+
+<details class="aside"><summary>Why not store every tree like this?</summary>
+<p>You could, but a tree with gaps leaves gaps in the array. A chain of 20 right children would need an array with more than a million places. The trick works because a heap has no gaps.</p>
+</details>
+
+<div class="check" id="q-array">
+<p>A heap has 12 values in an array that starts at index 0. Which index holds the last node that has a child?</p>
+<ol>
+  <li data-why="The left child of index 6 would be at 13, and there is nothing any more.">6</li>
+  <li data-right data-why="The last node is at index 11, and its parent is at (11 − 1) / 2 = 5. Everything after index 5 is a leaf.">5</li>
+  <li data-why="This is the last node. It has no children.">11</li>
+</ol></div>
+</section>
+
+<!-- ================================================================== 11.5 -->
+<section id="code">
+<h2><span>11.5</span> The whole class</h2>
+
+<p>With an array, the whole heap is a few short methods. <code>add</code> places the new value at the end and lets it rise. <code>removeMin</code> moves the last value to the root and lets it sink.</p>
+
+<figure class="lab" id="lab-heap">
+  <figcaption><b>Interactive 11.5</b> A min-heap to play with</figcaption>
+  <p class="fallback">This interactive needs JavaScript.</p>
+</figure>
+
+<p><code>size</code> tells you two things at once: how many values there are, and where the next one goes. When the array is full, <code>add</code> makes a new one of twice the size, just like the array stack in Chapter 3. So adding is O(log <i>n</i>) amortized.</p>
+
+<div class="check" id="q-code">
+<p>In <code>downHeap</code>, the loop goes on <code>while (2 * i + 1 &lt; size)</code>. What does this condition mean?</p>
+<ol>
+  <li data-why="It only asks for the left one. That is why the right one is checked inside.">The node still has two children</li>
+  <li data-right data-why="The last level is filled from the left. So if there is no left child, there is no right child either.">The node still has at least one child</li>
+  <li data-why="The root is index 0, and this is about the way down.">The node isn’t the root</li>
+</ol></div>
+</section>
+
+<!-- ================================================================== 11.6 -->
+<section id="queue">
+<h2><span>11.6</span> Who is next?</h2>
+
+<p>A stack gives you the last item that went in. A queue gives you the first. A <dfn>priority queue</dfn> gives you the <i>least</i> one, no matter when it came. You could call it “first in, least out”.</p>
+<div class="scroll"><table class="text">
+<thead><tr><th>Method</th><th>What it does</th><th>In a normal queue</th></tr></thead>
+<tbody>
+<tr><td><code>add(item)</code></td><td>Puts an item into the queue</td><td><code>enqueue</code></td></tr>
+<tr><td><code>removeLeast()</code></td><td>Takes out the least item and returns it</td><td><code>dequeue</code></td></tr>
+<tr><td><code>getLeast()</code></td><td>Returns the least item, but leaves it in the queue</td><td><code>first</code></td></tr>
+<tr><td><code>isEmpty()</code>, <code>size()</code></td><td>What you expect</td><td>The same</td></tr>
+</tbody></table></div>
+<p>What “least” means is up to you. It can be the smallest number, the largest number, the earliest deadline or the most serious injury. You only need a way to compare any two items, and it has to be consistent: if <i>a</i> comes before <i>b</i>, and <i>b</i> before <i>c</i>, then <i>a</i> comes before <i>c</i>.</p>
+<p>A priority queue is an abstract data type. It says <i>what</i> happens, not <i>how</i>. So how could we build one?</p>
+
+<figure class="lab" id="lab-costs">
+  <figcaption><b>Interactive 11.6</b> Four ways to build a priority queue</figcaption>
+  <p class="fallback">This interactive needs JavaScript.</p>
+</figure>
+
+<div class="scroll"><table class="num roomy">
+<thead><tr><th class="name"></th><th><code>add</code></th><th><code>removeLeast</code></th></tr></thead>
+<tbody>
+<tr><td class="name">Unsorted array or list</td><td><b>O(1)</b></td><td>O(<i>n</i>), it has to search</td></tr>
+<tr><td class="name">Sorted array, least item at the end</td><td>O(<i>n</i>), it has to make room</td><td><b>O(1)</b></td></tr>
+<tr><td class="name">Sorted linked list</td><td>O(<i>n</i>), it has to find the place</td><td><b>O(1)</b></td></tr>
+<tr><td class="name">Balanced search tree</td><td><b>O(log <i>n</i>)</b></td><td><b>O(log <i>n</i>)</b></td></tr>
+<tr><td class="name">Heap</td><td><b>O(log <i>n</i>)</b></td><td><b>O(log <i>n</i>)</b></td></tr>
+</tbody></table></div>
+<p>With arrays and lists, you can only choose which of the two methods is slow. In a priority queue, every item is added once and removed once, so the slow one always hurts. The search tree and the heap are fast at both. The heap wins this one, because it is simpler, needs no links and builds up faster.</p>
+
+<h3>When there are only a few ranks</h3>
+<p>Hospitals sort patients into a few classes, for example <i>immediate</i>, <i>delayed</i> and <i>minor</i>. For a case like this there is an even simpler solution: an array with one normal queue per rank. To add someone, go to the end of their queue. To find the next one, take the first queue that isn’t empty. With a fixed number of ranks, both are <b>O(1)</b>.</p>
+
+<figure class="lab" id="lab-triage">
+  <figcaption><b>Interactive 11.7</b> The emergency room</figcaption>
+  <p class="fallback">This interactive needs JavaScript.</p>
+</figure>
+
+<p>But if the priority can be any <code>int</code>, you would need more than four billion queues. Then you are back to the heap.</p>
+
+<details class="aside"><summary>What about ties?</summary>
+<p>Our queues treat patients of the same rank in the order they came. A heap doesn’t promise that. If two items are equal, either of them can come first. If it matters, give each item a running number, and compare the numbers when the ranks are the same.</p>
+</details>
+<p>Java has a heap ready for you. It is the class <code>PriorityQueue</code>, a min-heap in an array, with the methods <code>add</code>, <code>poll</code> and <code>peek</code>.</p>
+
+<div class="check" id="q-queue">
+<p>A priority queue always returns the item that has waited longest. What is it then?</p>
+<ol>
+  <li data-right data-why="If “least” means “came first”, you get first in, first out. And if it means “came last”, you get a stack.">A normal queue</li>
+  <li data-why="That would be the item that has waited for the shortest time.">A stack</li>
+  <li data-why="That could be how it is built inside, but not how it behaves.">A sorted array</li>
+</ol></div>
+</section>
+
+<!-- ================================================================== 11.7 -->
+<section id="heapify">
+<h2><span>11.7</span> Turning an array into a heap</h2>
+
+<p>Suppose you have an array full of values, in any order. You can already see it as a complete tree. It only isn’t a heap yet, because the order is wrong. Turning it into one is called <dfn>heapify</dfn>, and there are two ways to do it.</p>
+<dl class="rules">
+  <div><dt>From the top</dt><dd>Go through the array from left to right and let each element rise. This is the same as adding the values one by one. The part on the left is always a heap.</dd></div>
+  <div><dt>From the bottom</dt><dd>Go through the array from right to left and let each element <i>sink</i>. The leaves can’t sink, so start with the last node that has a child. When it is a node’s turn, both of its subtrees are heaps already.</dd></div>
+</dl>
+
+<figure class="lab" id="lab-heapify">
+  <figcaption><b>Interactive 11.8</b> From the top or from the bottom</figcaption>
+  <p class="fallback">This interactive needs JavaScript.</p>
+</figure>
+
+<p>(The picture builds a max-heap, because we will need one in a moment.) Both ways work, and both look like O(<i>n</i> log <i>n</i>): <i>n</i> elements, and up to log <i>n</i> steps for each. But for the second one, this is too pessimistic.</p>
+
+<figure class="lab" id="lab-levels">
+  <figcaption><b>Interactive 11.9</b> Who has a long way to go?</figcaption>
+  <p class="fallback">This interactive needs JavaScript.</p>
+</figure>
+
+<p>From the top, the nodes at the bottom have the longest way, and there are a lot of them. From the bottom, it is the other way around. Half of the nodes are leaves and don’t move at all. A quarter can sink by one level, an eighth by two, and only the root can sink all the way. If you add this up, you get less than <i>n</i> swaps altogether. So heapify from the bottom is <b>O(<i>n</i>)</b>.</p>
+
+<div class="check" id="q-heapify">
+<p>You have a million values in an array and need the 10 smallest. What is the fastest?</p>
+<ol>
+  <li data-why="This is O(n log n), and nearly all of the order is wasted.">Sort the array</li>
+  <li data-right data-why="O(n) for the heap, and then about 10 · 20 steps.">Heapify it from the bottom, and then remove the smallest value 10 times</li>
+  <li data-why="This works as well, but building the heap this way can take O(n log n).">Add the values to a heap one by one, and then remove 10</li>
+</ol></div>
+</section>
+
+<!-- ================================================================== 11.8 -->
+<section id="sort">
+<h2><span>11.8</span> Sorting with a heap</h2>
+
+<p>If you put <i>n</i> values into a heap and take them all out again, they come out in order. This is a sorting algorithm already. But it gets better, because you don’t need a second array.</p>
+<p>Use a <b>max-heap</b> in the array itself. The largest value is at index 0. In the sorted array, it belongs to the end. And removing it from the heap makes the heap shorter by one, which frees the last place. It is exactly the place we need. So swap the first and the last element, let the new root sink in the shorter heap, and repeat.</p>
+
+<figure class="lab" id="lab-heapsort">
+  <figcaption><b>Interactive 11.10</b> Heap sort</figcaption>
+  <p class="fallback">This interactive needs JavaScript.</p>
+</figure>
+
+<p>This is <dfn>heap sort</dfn>, invented together with the heap itself by J. W. J. Williams in 1964. Robert Floyd improved it in the same year, with the way of building the heap from the bottom.</p>
+<p>Phase 1 is O(<i>n</i>). Phase 2 removes the largest value <i>n</i> − 1 times, and each time takes O(log <i>n</i>). So heap sort is <b>O(<i>n</i> log <i>n</i>)</b>, and this is true for <i>every</i> array, because the tree is always complete. It is in-place and needs no recursion, so the auxiliary space is O(1). It isn’t stable: a swap over a long distance can carry an element past an equal one.</p>
+
+<div class="check" id="q-sort">
+<p>Why does heap sort use a max-heap to sort in ascending order?</p>
+<ol>
+  <li data-why="You could turn it around in O(n). It is just an unnecessary step.">A min-heap would give descending order, and it is impossible to turn that around</li>
+  <li data-right data-why="The heap shrinks from the right, so the sorted part grows from the right.">Because the place that becomes free is at the end, and that is where the largest value belongs</li>
+  <li data-why="It works in both. You only need to turn the comparison around.">Because down-heap only works in a max-heap</li>
+</ol></div>
+</section>
+
+<!-- ================================================================== 11.9 -->
+<section id="compare">
+<h2><span>11.9</span> How does it compare?</h2>
+
+<p>On paper, heap sort has everything: O(<i>n</i> log <i>n</i>) in the worst case, like merge sort, and no extra memory. So why isn’t it the standard everywhere? Let it run against the others.</p>
+
+<figure class="lab" id="lab-race">
+  <figcaption><b>Interactive 11.11</b> Merge sort, quick sort, heap sort</figcaption>
+  <p class="fallback">This interactive needs JavaScript.</p>
+</figure>
+
+<p>Heap sort needs about twice as many comparisons as merge sort, because it makes two on each level: one to find the larger child, and one to compare it with the sinking value. It also jumps through the whole array, from <i>i</i> to 2<i>i</i> + 1, while merge sort and quick sort move along neighbors. Real computers don’t like jumps.</p>
+<div class="scroll"><table class="num">
+<thead><tr><th class="name"></th><th>Best</th><th>Average</th><th>Worst</th><th>Auxiliary space</th><th>Stable</th></tr></thead>
+<tbody>
+<tr><td class="name">Bubble sort</td><td>O(<i>n</i>)</td><td>O(<i>n</i>²)</td><td>O(<i>n</i>²)</td><td>O(1)</td><td>Yes</td></tr>
+<tr><td class="name">Selection sort</td><td>O(<i>n</i>²)</td><td>O(<i>n</i>²)</td><td>O(<i>n</i>²)</td><td>O(1)</td><td>No</td></tr>
+<tr><td class="name">Insertion sort</td><td>O(<i>n</i>)</td><td>O(<i>n</i>²)</td><td>O(<i>n</i>²)</td><td>O(1)</td><td>Yes</td></tr>
+<tr><td class="name">Shell sort</td><td>O(<i>n</i> log <i>n</i>)</td><td>depends on the gaps</td><td>depends on the gaps</td><td>O(1)</td><td>No</td></tr>
+<tr><td class="name">Merge sort</td><td>O(<i>n</i> log <i>n</i>)</td><td>O(<i>n</i> log <i>n</i>)</td><td>O(<i>n</i> log <i>n</i>)</td><td>O(<i>n</i>)</td><td>Yes</td></tr>
+<tr><td class="name">Quick sort</td><td>O(<i>n</i> log <i>n</i>)</td><td>O(<i>n</i> log <i>n</i>)</td><td>O(<i>n</i>²)</td><td>O(log <i>n</i>) on average</td><td>No</td></tr>
+<tr><td class="name"><b>Heap sort</b></td><td>O(<i>n</i> log <i>n</i>)</td><td>O(<i>n</i> log <i>n</i>)</td><td>O(<i>n</i> log <i>n</i>)</td><td>O(1)</td><td>No</td></tr>
+<tr><td class="name">Radix sort</td><td>O(<i>d</i>(<i>n</i> + <i>b</i>))</td><td>O(<i>d</i>(<i>n</i> + <i>b</i>))</td><td>O(<i>d</i>(<i>n</i> + <i>b</i>))</td><td>O(<i>n</i> + <i>b</i>)</td><td>Yes</td></tr>
+</tbody></table></div>
+<p>(Bubble sort gets its O(<i>n</i>) only if it stops after a pass without swaps. For radix sort, <i>d</i> is the number of digits and <i>b</i> the base.)</p>
+
+<details class="aside"><summary>The best of two worlds</summary>
+<p>Many C++ libraries sort with <i>introsort</i>. It starts as a quick sort. If the recursion gets suspiciously deep, it switches to heap sort for that part. This gives the speed of quick sort, but the worst case is O(<i>n</i> log <i>n</i>).</p>
+</details>
+
+<div class="check" id="q-compare">
+<p>A pacemaker has very little memory and must finish each task within a guaranteed time. Which algorithm would you use to sort its data?</p>
+<ol>
+  <li data-why="It is fast on average, but O(n²) is possible, and here that could be dangerous.">Quick sort</li>
+  <li data-why="The time is guaranteed, but it needs a second array of the same size.">Merge sort</li>
+  <li data-right data-why="It has a guaranteed O(n log n) and needs no extra memory.">Heap sort</li>
+</ol></div>
+</section>
+
+<!-- ================================================================== 11.10 -->
+<section id="review">
+<h2><span>11.10</span> Review and practice</h2>
+
+
+<h3>The chapter in eight sentences</h3>
+<ul class="recap">
+  <li>In a min-heap, no node is smaller than its parent, so the smallest value is at the root. A max-heap has the largest value there.</li>
+  <li>A heap is always a complete tree, so its height is ⌊log₂ <i>n</i>⌋.</li>
+  <li>Adding puts the value in the next free place and lets it rise: up-heap, O(log <i>n</i>).</li>
+  <li>Removing the root moves the last leaf to the top and lets it sink by swapping with the smaller child: down-heap, O(log <i>n</i>).</li>
+  <li>In an array that starts at index 0, the children of <i>i</i> are at 2<i>i</i> + 1 and 2<i>i</i> + 2, and the parent is at (<i>i</i> − 1) / 2.</li>
+  <li>A priority queue always gives you the least item, and a heap is the usual way to build one. For a few ranks, one queue per rank is even simpler.</li>
+  <li>Heapify from the bottom turns any array into a heap in O(<i>n</i>).</li>
+  <li>Heap sort builds a max-heap and swaps the largest element to the end again and again: O(<i>n</i> log <i>n</i>) in every case, in-place, but not stable.</li>
+</ul>
+
+<h3>Write it yourself</h3>
+
+<figure class="lab" id="lab-write">
+  <figcaption><b>Interactive 11.12</b> Working with an array as a heap</figcaption>
+  <p class="fallback">This interactive needs JavaScript.</p>
+</figure>
+
+
+<h3>Practice problems</h3>
+
+<ol class="problems">
+<li><p>Add 9, 4, 7, 1, 8 and 2 to an empty min-heap, in this order. What does the array look like at the end?</p>
+<details><summary>Solution</summary><p>1, 4, 2, 9, 8, 7. After 9, 4 and 7 it is 4, 9, 7. The 1 rises to the root: 1, 4, 7, 9. The 8 stays below 4. The 2 is placed below 7 and rises once.</p></details></li>
+
+<li><p>Remove the smallest value from that heap. What does the array look like now?</p>
+<details><summary>Solution</summary><p>2, 4, 7, 9, 8. The last value, 7, goes to the root. Its children are 4 and 2. The smaller one, 2, moves up. 7 has no children in its new place, so it stays there.</p></details></li>
+
+<li><p>Is an array in ascending order always a min-heap? Is a min-heap always in ascending order?</p>
+<details><summary>Solution</summary><p>A sorted array is always a min-heap: the parent has a smaller index than its children, so its value isn’t larger. The other direction is wrong. For example, 1, 3, 2 is a min-heap, but not sorted.</p></details></li>
+
+<li><p>How many nodes does a heap of height 5 have at least, and how many at most?</p>
+<details><summary>Solution</summary><p>At least 32: levels 0 to 4 are full, which is 31 nodes, and there is one node on level 5. At most 63, when level 5 is full as well.</p></details></li>
+
+<li><p>Where can the second smallest value of a min-heap be? And the third smallest?</p>
+<details><summary>Solution</summary><p>The second smallest is a child of the root, because only the root is smaller. The third smallest is the other child of the root, or a child of the second smallest. So it can be on level 1 or level 2.</p></details></li>
+
+<li><p>A min-heap holds a million different values. How do you find the largest one, and how long does it take?</p>
+<details><summary>Solution</summary><p>It is one of the leaves, and these are the second half of the array, from index 500,000. You have to look at all of them, so it takes O(<i>n</i>). If you need both ends, use a balanced search tree, or two heaps.</p></details></li>
+
+<li><p>Turn 42, 56, 18, 7, 30, 74 into a max-heap from the bottom. How many swaps does it take?</p>
+<details><summary>Solution</summary><p>Two. Start with 18 at index 2. Its child 74 is larger, so swap: 42, 56, 74, 7, 30, 18. At index 1, 56 is larger than both 7 and 30. At index 0, 42 is smaller than both children, and the larger one is 74, so swap: 74, 56, 42, 7, 30, 18. Now 42 is above 18, which is fine.</p></details></li>
+
+<li><p>A stream delivers a billion numbers, one after the other, and you want the 100 largest. You can’t store them all. What do you do?</p>
+<details><summary>Solution</summary><p>Keep a <b>min</b>-heap with at most 100 values. For each new number, compare it with the root, the smallest of the current top 100. If it is larger, replace the root and let it sink. This needs memory for 100 numbers, and at most about 7 steps for each new one.</p></details></li>
+
+<li><p>You have 20 sorted files and want to merge them into one. How does a heap help?</p>
+<details><summary>Solution</summary><p>Put the first element of each file into a min-heap, together with the number of the file. Remove the smallest one, write it out, and add the next element of the same file. For <i>n</i> elements in total, this is O(<i>n</i> log 20).</p></details></li>
+
+<li><p>A program uses a heap as a priority queue, and the priority of an item in the middle changes. What has to be done?</p>
+<details><summary>Solution</summary><p>If you know its index, change the value in place. If it became smaller, let it rise, and if it became larger, let it sink. This is O(log <i>n</i>). If you don’t know the index, finding it is O(<i>n</i>). You will need this in Chapter 14, and we will use a trick to get around it.</p></details></li>
+</ol>
+
+<nav class="next" aria-label="Chapters"><a href="chapter-10.html">Previous: Chapter 10, Balanced Trees</a><a href="index.html">All chapters</a><a href="chapter-12.html">Next: Chapter 12, Sets</a></nav>
+</section>
+
+</main>
+</div>
+
+<script src="js/java.js"></script>
+<script src="js/widgets.js"></script>
+<script src="js/memory.js"></script>
+<script src="js/labs.js"></script>
+<script src="js/tree.js"></script>
+<script src="js/chapter-11.js"></script>
+</body>
+</html>

@@ -1,0 +1,527 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chapter 1: Algorithm Analysis</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;600&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&display=swap">
+<link rel="stylesheet" href="css/book.css">
+</head>
+<body>
+<a class="skip" href="#algorithms">Skip to the text</a>
+<header class="opener">
+  <nav class="top" aria-label="Book"><a href="index.html">Data Structures and Algorithm Analysis</a><span>An interactive textbook</span></nav>
+  <div class="openergrid">
+    <div>
+      <p class="chapno">Chapter 1</p>
+      <h1>Algorithm Analysis</h1>
+      <p class="lead">Sorting ten million numbers can take your laptop about a second, or it can take most of a day. The laptop is the same. The algorithm is what changed. This chapter shows you how to tell the two apart before you run anything.</p>
+    </div>
+    <div id="opener" class="curves" role="img" aria-label="Curves of six growth rates. 2 to the n shoots up first, then n squared, then n log n, n and log n. The constant 1 stays flat."></div>
+  </div>
+</header>
+
+<div class="shell">
+<details id="menu" open>
+  <summary>In this chapter</summary>
+  <nav id="toc" aria-label="Sections of this chapter">
+    <a href="#algorithms"><b>1.1</b> What is an algorithm?</a>
+    <a href="#counting"><b>1.2</b> Counting the work</a>
+    <a href="#cases"><b>1.3</b> Best, worst and average</a>
+    <a href="#growth"><b>1.4</b> Order of growth</a>
+    <a href="#big-o"><b>1.5</b> Big-O and friends</a>
+    <a href="#reading-code"><b>1.6</b> Finding the Big-O of code</a>
+    <a href="#hanoi"><b>1.7</b> Towers of Hanoi</a>
+    <a href="#review"><b>1.8</b> Review and practice</a>
+  </nav>
+</details>
+
+<main>
+
+<!-- ================================================================== 1.1 -->
+<section id="algorithms">
+<h2><span>1.1</span> What is an algorithm?</h2>
+
+<p>An <dfn>algorithm</dfn> is a sequence of unambiguous instructions that solves a problem. The instructions can be written in English, in pseudocode or in Java. The language is only how the algorithm is written down. The idea underneath stays the same.</p>
+
+<p>Take the problem “find the largest number in an array.” In English: <i>remember the first number; look at each of the others; whenever you see a bigger one, remember that instead.</i> In Java:</p>
+
+<pre class="java">
+static int max(int[] a) {
+    int largest = a[0];
+    for (int i = 1; i &lt; a.length; i++) {
+        if (a[i] &gt; largest) {
+            largest = a[i];
+        }
+    }
+    return largest;
+}
+</pre>
+
+<p>Each specific input you feed an algorithm is called an <dfn>instance</dfn> of the problem. Finding the largest number in <code>{4, 9, 2}</code> is one instance. Finding it in an array of a million temperatures is another. A good algorithm has to handle every valid instance, not only the ones you thought of while writing it.</p>
+
+<h3>Four questions to ask about any algorithm</h3>
+<p>Studying algorithms this way is called <dfn>algorithmics</dfn>. Before you trust an algorithm, ask:</p>
+<dl class="four">
+  <div><dt>Is it correct?</dt><dd>Does it give the required output for every valid input?</dd></div>
+  <div><dt>Is it unambiguous?</dt><dd>Does each step mean exactly one thing? “Add a pinch of salt” works in a kitchen, but a computer has no idea what to do with it.</dd></div>
+  <div><dt>Is it effective?</dt><dd>How much time and memory does it need, and how does that change as the data grows?</dd></div>
+  <div><dt>Is it finite?</dt><dd>Does it always stop after a finite number of steps?</dd></div>
+</dl>
+
+<h3>Correct: easy to disprove, hard to prove</h3>
+<p>To prove an algorithm is <em>incorrect</em>, you need a single valid input where it gives the wrong answer. That input is called a <dfn>counterexample</dfn>. To prove it is <em>correct</em>, you have to argue about all inputs at once, and there are usually infinitely many of them. Passing ten tests, or ten thousand, is evidence. It isn’t proof.</p>
+
+<p>A friend wrote the version of <code>max</code> below. It works on the array shown. Your job is to break it.</p>
+
+<figure class="lab" id="lab-break">
+  <figcaption><b>Interactive 1.1</b> Break it with one input</figcaption>
+  <p class="fallback">This interactive needs JavaScript.</p>
+</figure>
+
+<details class="aside"><summary>So how would you prove the correct version works?</summary>
+<p>Find a statement that is true every time the loop comes around. For <code>max</code>, it is: “<code>largest</code> is the largest of the elements looked at so far.” It is true before the loop, when we have looked only at <code>a[0]</code>. Each pass keeps it true, because we replace <code>largest</code> exactly when the new element beats it. When the loop ends we have looked at everything, so <code>largest</code> is the largest of the whole array. A statement like this is called a <dfn>loop invariant</dfn>, and it covers every array of every size in one argument.</p>
+</details>
+
+<h3>Effective: time and space</h3>
+<p>Two resources matter most. <dfn>Time efficiency</dfn> is about how long the algorithm takes. <dfn>Space efficiency</dfn> is about how much memory it needs. For both, the interesting question is how the algorithm reacts as the data set grows. If a better algorithm exists, this is how we find out. Efficiency is a huge part of writing professional programs, and it is what the rest of this chapter is about.</p>
+
+<div class="check" id="q-finite">
+<p>For which starting values of <code>n</code> does this loop stop?</p>
+<pre class="java">
+while (n != 0) {
+    n = n - 2;
+}
+</pre>
+<ol>
+  <li data-why="Try n = 5. It goes 5, 3, 1, −1, −3 and jumps right over 0.">Every positive value</li>
+  <li data-why="Negative numbers start below 0 and only move further away.">Every even value, positive or negative</li>
+  <li data-right data-why="Even values land exactly on 0. Odd values step over it and keep going. (In real Java, an even negative number would eventually wrap around the int range and reach 0 after about two billion steps, which is not something to rely on.) Writing n &gt; 0 as the condition fixes the loop.">0 and the positive even values</li>
+</ol></div>
+
+<div class="check" id="q-tests">
+<p>You test a sorting method on 500 random arrays and it sorts all of them. What have you shown?</p>
+<ol>
+  <li data-why="500 arrays are a tiny part of all possible arrays. The one with duplicates, or the empty one, may still fail.">The method is correct</li>
+  <li data-right data-why="Testing can reveal a counterexample, but not finding one doesn’t rule it out.">No counterexample has turned up yet</li>
+  <li data-why="It tells you something: if there are bugs, they don’t show up on typical random arrays.">Nothing at all</li>
+</ol></div>
+</section>
+
+<!-- ================================================================== 1.2 -->
+<section id="counting">
+<h2><span>1.2</span> Counting the work</h2>
+
+<p>How long will an algorithm take? You could run it with a stopwatch, but the number you get depends on your laptop, on the language, and on how many browser tabs are open. We want something that belongs to the algorithm itself.</p>
+
+<p>So instead of measuring seconds, we count steps. We don’t count every step either. We pick the <dfn>basic operation</dfn>: the operation that contributes the most to the running time. It is almost always the one sitting in the innermost loop, because that is the one repeated the most.</p>
+
+<p>Here is <dfn>linear search</dfn>. It checks the elements one at a time until it finds the target or runs out of array. The basic operation is the comparison on line 3. Step through it and watch the <b>runs</b> column, which counts how many times each line has run.</p>
+
+<figure class="lab" id="lab-step">
+  <figcaption><b>Interactive 1.2</b> Step through a linear search</figcaption>
+  <p class="fallback">This interactive needs JavaScript.</p>
+</figure>
+
+<h3>From steps to seconds</h3>
+<p>If we know how many times the basic operation runs, and how long one of them takes, we can estimate the total time:</p>
+
+<div class="formula" role="img" aria-label="T of n is approximately c op times C of n">
+  <div class="t"><b><var>T</var>(<var>n</var>)</b><span>total running time for <var>n</var> items</span></div>
+  <div class="sym">≈</div>
+  <div class="o"><b><var>c</var><sub>op</sub></b><span>time for one basic operation</span></div>
+  <div class="sym">×</div>
+  <div class="c"><b><var>C</var>(<var>n</var>)</b><span>number of times the basic operation runs</span></div>
+</div>
+
+<p>Suppose one comparison takes 2 nanoseconds, and we search one million elements for something that isn’t there. Then <i>C</i>(<i>n</i>) = 1,000,000 and <i>T</i>(<i>n</i>) ≈ 2 ns × 1,000,000 = 2 milliseconds.</p>
+
+<p>The two parts have very different owners. The cost <i>c</i><sub>op</sub> belongs to the machine: buy a faster laptop and it shrinks. The count <i>C</i>(<i>n</i>) belongs to the <em>algorithm</em>: it is the same on a phone, a laptop and a supercomputer. That is why this book is mostly about <i>C</i>(<i>n</i>).</p>
+
+<h3>Two ways to analyze</h3>
+<p>In <dfn>theoretical analysis</dfn>, you read the code and work out <i>C</i>(<i>n</i>) with a bit of math. In <dfn>empirical analysis</dfn>, you observe: choose a typical sample of inputs, run the program, record the time or the number of basic operations, and use the data to estimate <i>T</i>(<i>n</i>), <i>c</i><sub>op</sub> and <i>C</i>(<i>n</i>). You can do that right now, on the computer you are reading this on.</p>
+
+<figure class="lab" id="lab-measure">
+  <figcaption><b>Interactive 1.3</b> Measure your own computer</figcaption>
+  <p class="fallback">This interactive needs JavaScript.</p>
+</figure>
+
+<p>Now run it on another computer, or ask a friend to. The <i>C</i>(<i>n</i>) columns are identical and the times are not. Also look down the time column: each time <i>n</i> doubles, the time roughly doubles too. The <i>c</i><sub>op</sub> cancels out of that comparison, a fact we will use a lot in section 1.4:</p>
+<p class="eq"><var>T</var>(2<var>n</var>) / <var>T</var>(<var>n</var>) ≈ <var>C</var>(2<var>n</var>) / <var>C</var>(<var>n</var>)</p>
+
+<div class="check" id="q-basic">
+<p>What is the basic operation in the <code>max</code> method from section 1.1?</p>
+<ol>
+  <li data-why="That line runs once, no matter how long the array is.">Setting <code>largest = a[0]</code></li>
+  <li data-why="This only runs when a bigger element shows up. In {9, 1, 2, 3} it never runs at all, although the algorithm still does work.">Setting <code>largest = a[i]</code></li>
+  <li data-right data-why="It runs on every pass, exactly n − 1 times, whatever the values are.">Comparing <code>a[i] &gt; largest</code></li>
+</ol></div>
+
+<div class="check" id="q-faster">
+<p>You move the same program to a computer that is twice as fast. What changes?</p>
+<ol>
+  <li data-right data-why="Each operation takes half as long. The algorithm still does exactly the same operations.">Only <i>c</i><sub>op</sub></li>
+  <li data-why="The program and the input are the same, so the basic operation runs the same number of times.">Only <i>C</i>(<i>n</i>)</li>
+  <li data-why="The count depends only on the algorithm and the input, so it stays put.">Both <i>c</i><sub>op</sub> and <i>C</i>(<i>n</i>)</li>
+</ol></div>
+</section>
+
+<!-- ================================================================== 1.3 -->
+<section id="cases">
+<h2><span>1.3</span> Best, worst and average</h2>
+
+<p>In Interactive 1.2, the number of comparisons depended on the target you chose, even though the array never changed size. So “how many comparisons for <i>n</i> elements?” has more than one answer. We give three of them names:</p>
+<ul>
+  <li><b>Worst case, <i>C</i><sub>worst</sub>(<i>n</i>).</b> The most operations any input of size <i>n</i> can force. For linear search it is <i>n</i>: the target is last, or missing.</li>
+  <li><b>Best case, <i>C</i><sub>best</sub>(<i>n</i>).</b> The fewest operations. For linear search it is 1: the target is first.</li>
+  <li><b>Average case, <i>C</i><sub>avg</sub>(<i>n</i>).</b> What you should expect on <em>typical</em> data, the kind the algorithm will normally meet.</li>
+</ul>
+<p>Both extremes can be exceedingly rare. And the average case is <strong>not</strong> the average of the best and the worst. It depends on what typical data looks like. See for yourself.</p>
+
+<figure class="lab" id="lab-cases">
+  <figcaption><b>Interactive 1.4</b> Every possible search, side by side</figcaption>
+  <p class="fallback">This interactive needs JavaScript.</p>
+</figure>
+
+<p>Why did the average move? Say the target is present with probability <i>p</i>, and then it is equally likely to be anywhere. A target that is present costs (1 + 2 + … + <i>n</i>)/<i>n</i> = (<i>n</i> + 1)/2 comparisons on average. A target that is missing always costs <i>n</i>. Together:</p>
+<p class="eq"><var>C</var><sub>avg</sub>(<var>n</var>) = <var>p</var> · (<var>n</var> + 1)/2 + (1 − <var>p</var>) · <var>n</var></p>
+<p>When <i>p</i> = 1 this happens to land halfway between best and worst. That is a coincidence of this one situation. As soon as some searches fail, it isn’t halfway anymore.</p>
+
+<h3>Which case do we use?</h3>
+<p>Usually the worst case, for two reasons. It is a guarantee: whatever the input, the algorithm won’t do more than this. It is also easier to work out, because you don’t have to decide what “typical” means. When the worst case is very rare and the average is much better, we report both. Quick sort in Chapter 6 is the famous example.</p>
+
+<p>Some algorithms barely notice what the data looks like, and others are very sensitive to its <em>form</em>. The same sorting algorithm can fly through an array that is almost in order and crawl through one that is reversed. Two algorithms that solve the same problem can swap places depending on the input. Keep an eye out for this with lists, with trees and, especially, with sorting.</p>
+
+<div class="check" id="q-best">
+<p>Which statement about linear search on an array of <i>n</i> elements is true?</p>
+<ol>
+  <li data-why="The best case is about the luckiest input of size n, not about a small n. For a million elements the best case is still 1 comparison.">The best case happens when <i>n</i> = 1</li>
+  <li data-right data-why="In both situations the loop looks at every element before it stops.">Searching for the last element costs as many comparisons as searching for a missing one</li>
+  <li data-why="That is only true when every search succeeds and all positions are equally likely.">The average case is always (<i>n</i> + 1)/2</li>
+</ol></div>
+</section>
+
+<!-- ================================================================== 1.4 -->
+<section id="growth">
+<h2><span>1.4</span> Order of growth</h2>
+
+<p>For small inputs, nearly every algorithm is fast enough. Differences show up when <i>n</i> gets large. So the most useful thing to know about an algorithm is how its time <em>grows</em> as <i>n</i> → ∞. Two questions bring this out:</p>
+<ul>
+  <li>How long does it take with <b>twice the input</b>?</li>
+  <li>How much more can it do on a computer that is <b>twice as fast</b>?</li>
+</ul>
+<p>The answers depend on the shape of <i>C</i>(<i>n</i>). By shape we don’t mean how steep it is at some point. We mean how the steepness itself changes: whether the curve flattens out, stays straight, or keeps bending upward.</p>
+
+<h3>The functions you will meet again and again</h3>
+<p>A handful of functions covers almost everything in this book. Here they are in increasing order of growth.</p>
+<div class="scroll"><table class="num">
+<thead><tr><th class="name">Function</th><th>n = 1</th><th>2</th><th>4</th><th>8</th><th>16</th><th class="left">When n doubles, it…</th></tr></thead>
+<tbody>
+<tr><td class="name">1 <small>constant</small></td><td>1</td><td>1</td><td>1</td><td>1</td><td>1</td><td class="left">stays the same</td></tr>
+<tr><td class="name">log n <small>logarithmic</small></td><td>0</td><td>1</td><td>2</td><td>3</td><td>4</td><td class="left">goes up by 1</td></tr>
+<tr><td class="name">n <small>linear</small></td><td>1</td><td>2</td><td>4</td><td>8</td><td>16</td><td class="left">doubles</td></tr>
+<tr><td class="name">n log n <small>log linear</small></td><td>0</td><td>2</td><td>8</td><td>24</td><td>64</td><td class="left">a bit more than doubles</td></tr>
+<tr><td class="name">n² <small>quadratic</small></td><td>1</td><td>4</td><td>16</td><td>64</td><td>256</td><td class="left">is multiplied by 4</td></tr>
+<tr><td class="name">n³ <small>cubic</small></td><td>1</td><td>8</td><td>64</td><td>512</td><td>4,096</td><td class="left">is multiplied by 8</td></tr>
+<tr><td class="name">2ⁿ <small>exponential</small></td><td>2</td><td>4</td><td>16</td><td>256</td><td>65,536</td><td class="left">is squared</td></tr>
+</tbody></table></div>
+
+<p>In computer science, log <i>n</i> means the base 2 logarithm. The easiest way to think about it: <b>log <i>n</i> is how many times you can cut <i>n</i> in half before you get down to 1.</b> 16 → 8 → 4 → 2 → 1 is four cuts, so log 16 = 4. One million takes only about 20 cuts. Whenever an algorithm throws away half of the data at each step, a logarithm is hiding inside it.</p>
+
+<p>Now look at the shapes. Start with a small <i>n</i>, then pull the slider to the right and watch which curves stay in the game.</p>
+
+<figure class="lab" id="lab-growth">
+  <figcaption><b>Interactive 1.5</b> Growth curves</figcaption>
+  <p class="fallback">This interactive needs JavaScript.</p>
+</figure>
+
+<h3>What growth means on a clock</h3>
+<p>Curves can feel abstract, so let’s turn them into waiting time. Suppose a basic operation takes one microsecond (a millionth of a second). Then switch to one nanosecond, which is closer to a modern laptop.</p>
+
+<figure class="lab" id="lab-time">
+  <figcaption><b>Interactive 1.6</b> How long would you wait?</figcaption>
+  <p class="fallback">This interactive needs JavaScript.</p>
+</figure>
+
+<p>The second view answers the question about faster hardware, and the answer surprises most people. If your algorithm is linear, a computer 1,000 times faster handles 1,000 times more data. If it is quadratic, you get about 32 times more. If it is exponential, you get about 10 more <em>items</em>. You can’t buy your way out of a bad algorithm.</p>
+
+<div class="check" id="q-double">
+<p>A program takes 3 seconds on 10,000 records and 12 seconds on 20,000 records. Which growth fits best?</p>
+<ol>
+  <li data-why="Linear growth would give about 6 seconds: twice the input, twice the time.">Linear, <i>n</i></li>
+  <li data-why="That would be a little over 6 seconds.">Log linear, <i>n</i> log <i>n</i></li>
+  <li data-right data-why="Doubling the input multiplied the time by 4, which is the signature of n².">Quadratic, <i>n</i>²</li>
+  <li data-why="Exponential growth would square the work, and the second run would never finish.">Exponential, 2<sup><i>n</i></sup></li>
+</ol></div>
+
+<div class="check" id="q-log">
+<p>An algorithm needs log <i>n</i> steps. It takes 20 steps for one million items. About how many for two million?</p>
+<ol>
+  <li data-right data-why="Doubling the input adds one more halving, so one more step.">21</li>
+  <li data-why="That would be linear growth. A logarithm goes up by 1 when n doubles.">40</li>
+  <li data-why="That is what squaring would do.">400</li>
+</ol></div>
+</section>
+
+<!-- ================================================================== 1.5 -->
+<section id="big-o">
+<h2><span>1.5</span> Big-O and friends</h2>
+
+<p>We now have a small set of growth rates. The last thing we need is a precise way to say “this algorithm belongs with that growth rate.” There are three notations for it:</p>
+<div class="scroll"><table>
+<thead><tr><th>Notation</th><th>Name</th><th>f(n) grows…</th><th>Think of it as</th></tr></thead>
+<tbody>
+<tr><td>f(n) is O(g(n))</td><td>Big-O</td><td>no faster than g(n)</td><td>≤, an upper bound</td></tr>
+<tr><td>f(n) is Θ(g(n))</td><td>Big-Theta</td><td>at the same rate as g(n)</td><td>=, a tight bound</td></tr>
+<tr><td>f(n) is Ω(g(n))</td><td>Big-Omega</td><td>at least as fast as g(n)</td><td>≥, a lower bound</td></tr>
+</tbody></table></div>
+<p>We will use Big-O almost exclusively, because the question we usually care about is “how bad can it get?”</p>
+
+<h3>The precise definition</h3>
+<div class="def"><p><b>Definition.</b> <i>f</i>(<i>n</i>) is O(<i>g</i>(<i>n</i>)) if there are positive constants <i>c</i> and <i>n</i><sub>0</sub> such that</p>
+<p class="eq"><var>f</var>(<var>n</var>) ≤ <var>c</var> · <var>g</var>(<var>n</var>) &nbsp; for every <var>n</var> ≥ <var>n</var><sub>0</sub></p></div>
+<p>It reads like a small bargain. You may stretch <i>g</i> by any constant <i>c</i>, and you may ignore everything before some starting point <i>n</i><sub>0</sub>. After that, <i>f</i> must stay under the stretched <i>g</i> forever.</p>
+<p><b>Example.</b> We count 12<i>n</i> − 1 operations. Is that O(<i>n</i>)? Choose <i>c</i> = 12 and <i>n</i><sub>0</sub> = 1. Then 12<i>n</i> − 1 ≤ 12<i>n</i> for every <i>n</i> ≥ 1, so yes. One pair that works is all you need. Find your own pairs below, and try one that is impossible.</p>
+
+<figure class="lab" id="lab-bound">
+  <figcaption><b>Interactive 1.7</b> Find <i>c</i> and <i>n</i><sub>0</sub></figcaption>
+  <p class="fallback">This interactive needs JavaScript.</p>
+</figure>
+
+<h3>Two things that are easy to get wrong</h3>
+<p><b>Big-O is an upper bound, so it can be loose.</b> 12<i>n</i> − 1 is O(<i>n</i>), and it is also O(<i>n</i>²), because it grows no faster than <i>n</i>² either. True, but not helpful, like saying your age is under 500. When someone asks for the Big-O, give the smallest class that works.</p>
+<p><b>Big-O doesn’t mean worst case.</b> Best, worst and average describe <em>which input</em> you are looking at. O, Θ and Ω describe <em>how you bound</em> the count for that input. You can say “the best case of linear search is O(1) and its worst case is O(<i>n</i>).” When nobody mentions a case, assume the worst.</p>
+
+<h3>A tour of the classes</h3>
+<div class="scroll"><table class="tour">
+<thead><tr><th>Class</th><th>What it feels like</th><th>Where you will see it</th></tr></thead>
+<tbody>
+<tr><td><b>O(1)</b><small>O(yeah)</small></td><td>The size of the data doesn’t matter.</td><td>Reading <code>a[i]</code>; appending to a linked list that keeps a tail pointer; nearly every simple statement</td></tr>
+<tr><td><b>O(log n)</b><small>O(nice)</small></td><td>Each step throws away half of what is left. Doubling the data costs one more step.</td><td>Binary search in a sorted array (Chapter 5); searching a balanced tree (Chapter 10)</td></tr>
+<tr><td><b>O(n)</b><small>O(kay)</small></td><td>Look at everything once.</td><td>Finding an item in a linked list (Chapter 2); merging two sorted arrays (Chapter 6)</td></tr>
+<tr><td><b>O(n log n)</b><small>O(my!)</small></td><td>Look at everything, about log n times.</td><td>Merge sort, heap sort, and quick sort on average (Chapters 6 and 11); the fast Fourier transform</td></tr>
+<tr><td><b>O(n²)</b><small>O(no!)</small></td><td>Compare everything with everything. Avoid it for large n.</td><td>Bubble sort and selection sort (Chapter 5)</td></tr>
+<tr><td><b>O(2ⁿ)</b><small>O(sh*t!)</small></td><td>One more item doubles the work. Hopeless beyond a few dozen items.</td><td>Towers of Hanoi, at the end of this chapter</td></tr>
+</tbody></table></div>
+
+<p>These classes make it easy to compare algorithms, to choose between them, and to predict how they will scale. If two algorithms are in the same class, they have the same rate of growth, and both are reasonable choices. One may still be a few times faster than the other because of its constant, so once the class is settled, measuring is a good tiebreaker.</p>
+
+<p>The same notation works for <b>space</b>. Our <code>max</code> method keeps two extra variables however long the array is, so it needs O(1) extra space. A method that makes a reversed copy of the array needs O(<i>n</i>).</p>
+
+<div class="check" id="q-true">
+<p>An algorithm performs 3<i>n</i> + 2 operations. Which statement is <b>false</b>?</p>
+<ol>
+  <li data-why="This one is true: with c = 5 and n₀ = 1, 3n + 2 ≤ 5n.">It is O(<i>n</i>)</li>
+  <li data-why="This one is true, although it is a loose bound. 3n + 2 grows no faster than n².">It is O(<i>n</i>²)</li>
+  <li data-right data-why="Θ needs the same rate of growth, and n² eventually leaves 3n + 2 far behind.">It is Θ(<i>n</i>²)</li>
+  <li data-why="This one is true. 3n + 2 grows at least as fast as a constant.">It is Ω(1)</li>
+</ol></div>
+</section>
+
+<!-- ================================================================== 1.6 -->
+<section id="reading-code">
+<h2><span>1.6</span> Finding the Big-O of code</h2>
+
+<p>Finding the running time of an algorithm in Big-O notation is called <dfn>asymptotic analysis</dfn>. It takes two steps:</p>
+<ol>
+  <li>Find the worst-case number of basic operations, as a function of the input size <i>n</i>.</li>
+  <li>Keep the fastest-growing term, and drop its constant factor.</li>
+</ol>
+
+<h3>Why it’s fine to drop things</h3>
+<p>Dropping terms looks like cheating until you see how little they matter. Move <i>n</i> and watch each term’s share of the total.</p>
+
+<figure class="lab" id="lab-terms">
+  <figcaption><b>Interactive 1.8</b> Which term does the work?</figcaption>
+  <p class="fallback">This interactive needs JavaScript.</p>
+</figure>
+
+<p>Lower-order terms fade away on their own. The constant factor doesn’t fade, but it never changes the <em>shape</em>: 3000<i>n</i> still doubles when <i>n</i> doubles. So:</p>
+<ul class="arrows">
+  <li><span>12<i>n</i> − 1</span><b>O(<i>n</i>)</b></li>
+  <li><span>3000<i>n</i> + 7</span><b>O(<i>n</i>)</b></li>
+  <li><span>7<i>n</i>³ − 2<i>n</i> + 3</span><b>O(<i>n</i>³)</b></li>
+  <li><span>2<i>n</i>⁵ + 3<i>n</i>³ + 5</span><b>O(<i>n</i>⁵)</b></li>
+</ul>
+
+<h3>Reading loops</h3>
+<p>You rarely need to write out the full formula. Most code follows a few patterns:</p>
+<dl class="rules">
+  <div><dt>One after the other: add</dt><dd>An O(<i>n</i>) loop followed by another O(<i>n</i>) loop is <i>n</i> + <i>n</i> = 2<i>n</i>, which is O(<i>n</i>). The slowest part decides.</dd></div>
+  <div><dt>One inside the other: multiply</dt><dd>A loop of <i>n</i> passes whose body costs O(<i>n</i>) is <i>n</i> × <i>n</i>, which is O(<i>n</i>²).</dd></div>
+  <div><dt>Cutting in half: log <i>n</i></dt><dd>If the loop variable is halved or doubled on each pass, instead of moving by 1, there are about log <i>n</i> passes.</dd></div>
+  <div><dt>A fixed number of passes: O(1)</dt><dd>What matters is whether the loop depends on <i>n</i>. A loop that always runs 100 times is constant.</dd></div>
+  <div><dt>if / else: take the worse branch</dt><dd>We want the worst case, so assume the expensive side runs.</dd></div>
+  <div><dt>Method calls aren’t free</dt><dd>Calling <code>contains(a, x)</code> inside a loop hides an O(<i>n</i>) loop. Count what is inside the method.</dd></div>
+</dl>
+
+<h3>When the inner loop depends on the outer one</h3>
+<p>In this code the inner loop runs <code>x</code> times, and <code>x</code> keeps changing:</p>
+<pre class="java">
+for (int x = 0; x &lt; n; x++) {
+    for (int y = 0; y &lt; x; y++) {
+        sum += x - y;
+    }
+}
+</pre>
+<p>Add up the inner passes: 0 + 1 + 2 + … + (<i>n</i> − 1). To get the total, pair the first with the last, the second with the second to last, and so on. Every pair adds up to <i>n</i> − 1, and there are <i>n</i>/2 pairs:</p>
+<p class="eq">0 + 1 + … + (<var>n</var> − 1) = <var>n</var>(<var>n</var> − 1)/2 = ½<var>n</var>² − ½<var>n</var></p>
+<p>Drop the lower-order term and the ½, and it is O(<i>n</i>²). The inner loop does half the work of a full square, and half a square is still a square.</p>
+
+<h3>Test your might</h3>
+<p>Now it’s your turn. For each program, read the code and <b>commit to a prediction first</b>. Then run it. The page runs the Java for real at several sizes, counts the operations, and plots them next to your prediction. The code is editable, so change it, or choose “Your own” and write something new.</p>
+
+<figure class="lab wide" id="lab-bigo">
+  <figcaption><b>Interactive 1.9</b> The Big-O lab</figcaption>
+  <p class="fallback">This interactive needs JavaScript.</p>
+</figure>
+
+<div class="check" id="q-hidden">
+<p>What is the worst-case Big-O of this method, for two arrays of length <i>n</i>? <code>contains</code> is the linear search from section 1.2.</p>
+<pre class="java">
+static int common(int[] a, int[] b) {
+    int count = 0;
+    for (int i = 0; i &lt; a.length; i++) {
+        if (contains(b, a[i])) count++;
+    }
+    return count;
+}
+</pre>
+<ol>
+  <li data-why="There is one loop here, but another one is hiding inside contains.">O(<i>n</i>)</li>
+  <li data-why="Nothing is being cut in half. Linear search looks at the elements one by one.">O(<i>n</i> log <i>n</i>)</li>
+  <li data-right data-why="The loop runs n times, and in the worst case each call to contains makes n comparisons.">O(<i>n</i>²)</li>
+</ol></div>
+</section>
+
+<!-- ================================================================== 1.7 -->
+<section id="hanoi">
+<h2><span>1.7</span> Case study: Towers of Hanoi</h2>
+
+<p>Let’s put everything together on a real puzzle. The mathematician Édouard Lucas published the <dfn>Towers of Hanoi</dfn> in 1883. There are three pegs and a stack of discs, all of different sizes. The goal is to move the whole stack to another peg, with two rules:</p>
+<ul>
+  <li>Only one disc can move at a time, and only from the top of a stack.</li>
+  <li>A disc can never sit on a smaller disc.</li>
+</ul>
+<p>The puzzle came with a legend. Somewhere in a hidden place, priests are moving a stack of 64 discs, day and night. When they finish, the world ends. Should we worry? First, get a feel for it.</p>
+
+<figure class="lab" id="lab-play">
+  <figcaption><b>Interactive 1.10</b> Play the puzzle</figcaption>
+  <p class="fallback">This interactive needs JavaScript.</p>
+</figure>
+
+<h3>The solution fits in a few lines</h3>
+<p>To move the biggest disc, everything above it has to be out of the way, on the spare peg. That gives the whole plan. To move <i>n</i> discs from A to C:</p>
+<ol>
+  <li>Move the top <i>n</i> − 1 discs from A to B, out of the way.</li>
+  <li>Move the biggest disc from A to C.</li>
+  <li>Move the <i>n</i> − 1 discs from B to C, on top of it.</li>
+</ol>
+<p>Steps 1 and 3 are the same puzzle with one disc fewer, so the method can call itself. That is <dfn>recursion</dfn>, and Chapter 4 is all about it. For now, step through the code, keep an eye on the pegs, and look at the stack of calls that are still waiting to finish.</p>
+
+<figure class="lab" id="lab-recursion">
+  <figcaption><b>Interactive 1.11</b> Watch the recursion solve it</figcaption>
+  <p class="fallback">This interactive needs JavaScript.</p>
+</figure>
+
+<h3>How many moves?</h3>
+<p>The basic operation is moving a disc. Let <i>M</i>(<i>n</i>) be the number of moves for <i>n</i> discs. The three steps of the plan cost <i>M</i>(<i>n</i> − 1), then 1, then <i>M</i>(<i>n</i> − 1) again:</p>
+<p class="eq"><var>M</var>(1) = 1, &nbsp; <var>M</var>(<var>n</var>) = 2<var>M</var>(<var>n</var> − 1) + 1</p>
+<p>Work out the first few values: 1, 3, 7, 15, 31. Each one is one less than a power of two, so <i>M</i>(<i>n</i>) = 2<sup><i>n</i></sup> − 1. You can check that the pattern never breaks: if <i>M</i>(<i>n</i> − 1) = 2<sup><i>n</i>−1</sup> − 1, then doubling it and adding 1 gives 2<sup><i>n</i></sup> − 2 + 1 = 2<sup><i>n</i></sup> − 1.</p>
+<p>No cleverer method exists, either. The biggest disc has to move at least once, and before and after it does, all the others must be stacked on a single peg. So Towers of Hanoi takes <b>O(2<sup><i>n</i></sup>)</b> time. It is exponential.</p>
+
+<h3>Is the world ending?</h3>
+<figure class="lab" id="lab-world">
+  <figcaption><b>Interactive 1.12</b> The end of the world, scheduled</figcaption>
+  <p class="fallback">This interactive needs JavaScript.</p>
+</figure>
+<p>We are safe. Notice what the slider does: one more disc doubles the time, every single time. The code is short, correct and elegant, and for 64 discs it is useless. That is why we analyze algorithms before we run them.</p>
+
+<div class="check" id="q-hanoi">
+<p>The priests finish <i>n</i> discs in one year. How long will <i>n</i> + 1 discs take them?</p>
+<ol>
+  <li data-why="It depends on the number of moves, and one more disc adds far more than one move.">One year and one more move</li>
+  <li data-right data-why="M(n + 1) = 2M(n) + 1, so it is twice the time plus one move.">About two years</li>
+  <li data-why="That would be the case if the total work were squared. Adding one to the exponent only doubles it.">About a year squared</li>
+</ol></div>
+</section>
+
+<!-- ================================================================== 1.8 -->
+<section id="review">
+<h2><span>1.8</span> Review and practice</h2>
+
+<h3>The chapter in eight sentences</h3>
+<ul class="recap">
+  <li>An algorithm is a sequence of unambiguous instructions that solves a problem, and each input is an instance.</li>
+  <li>One counterexample proves an algorithm incorrect. Tests alone never prove it correct.</li>
+  <li>Running time is about <i>c</i><sub>op</sub> × <i>C</i>(<i>n</i>): the machine sets the first part, the algorithm sets the second.</li>
+  <li>Best, worst and average cases are about which input of size <i>n</i> you get, and the average isn’t the midpoint.</li>
+  <li>What matters most is how the count grows as <i>n</i> gets large.</li>
+  <li><i>f</i>(<i>n</i>) is O(<i>g</i>(<i>n</i>)) when, past some <i>n</i><sub>0</sub>, <i>f</i>(<i>n</i>) stays under a constant times <i>g</i>(<i>n</i>).</li>
+  <li>To find the Big-O of code: add steps in sequence, multiply nested loops, keep the largest term and drop constants.</li>
+  <li>Towers of Hanoi needs 2<sup><i>n</i></sup> − 1 moves, and no computer makes exponential growth practical.</li>
+</ul>
+
+<h3>Practice problems</h3>
+<p>Try each one on paper before you open the solution. For the ones with code, you can paste a version into <a href="#lab-bigo">the Big-O lab</a> to check yourself.</p>
+
+<ol class="problems">
+<li><p>A friend claims that a number is prime exactly when it is odd. Give two counterexamples that break the claim in different ways.</p>
+<details><summary>Solution</summary><p>9 is odd but not prime. 2 is prime but not odd. The claim fails in both directions.</p></details></li>
+
+<li><p>A method finds both the largest and the smallest element with one loop that starts at <code>i = 1</code>. In each pass it checks <code>a[i] &gt; largest</code>, and then checks <code>a[i] &lt; smallest</code>. What is <i>C</i>(<i>n</i>), counting comparisons between elements? What is the Big-O?</p>
+<details><summary>Solution</summary><p>There are <i>n</i> − 1 passes with 2 comparisons each, so <i>C</i>(<i>n</i>) = 2(<i>n</i> − 1) = 2<i>n</i> − 2, which is O(<i>n</i>). Finding two things in one loop doesn’t change the class.</p></details></li>
+
+<li><p>A program takes 40 ms for <i>n</i> = 10,000. Estimate its time for <i>n</i> = 100,000 if it is (a) linear, (b) log linear, (c) quadratic.</p>
+<details><summary>Solution</summary><p>Use the ratio of the counts, so <i>c</i><sub>op</sub> cancels. (a) 10 times more: 400 ms. (b) 10 × log(100,000)/log(10,000) = 10 × 1.25 = 12.5 times more: 500 ms. (c) 100 times more: 4 seconds.</p></details></li>
+
+<li><p>Put these in increasing order of growth: <i>n</i> log <i>n</i>, 2<sup><i>n</i></sup>, 1000, <i>n</i>², log <i>n</i>, <i>n</i>³, 5<i>n</i>.</p>
+<details><summary>Solution</summary><p>1000, log <i>n</i>, 5<i>n</i>, <i>n</i> log <i>n</i>, <i>n</i>², <i>n</i>³, 2<sup><i>n</i></sup>. The 1000 comes first because it is constant, however large it looks.</p></details></li>
+
+<li><p>Give the Big-O: (a) 5<i>n</i>² + 300<i>n</i> + 12, (b) 8, (c) <i>n</i> log <i>n</i> + 40<i>n</i>, (d) 2<sup><i>n</i></sup> + <i>n</i><sup>10</sup>, (e) <i>n</i>(<i>n</i> − 1)/2.</p>
+<details><summary>Solution</summary><p>(a) O(<i>n</i>²). (b) O(1). (c) O(<i>n</i> log <i>n</i>). (d) O(2<sup><i>n</i></sup>), because an exponential eventually beats every power of <i>n</i>. (e) O(<i>n</i>²).</p></details></li>
+
+<li><p>Use the definition to prove that 4<i>n</i>² + 10<i>n</i> + 6 is O(<i>n</i>²).</p>
+<details><summary>Solution</summary><p>For <i>n</i> ≥ 1 we have <i>n</i> ≤ <i>n</i>² and 1 ≤ <i>n</i>². So 4<i>n</i>² + 10<i>n</i> + 6 ≤ 4<i>n</i>² + 10<i>n</i>² + 6<i>n</i>² = 20<i>n</i>². Choose <i>c</i> = 20 and <i>n</i><sub>0</sub> = 1. Many other pairs work, such as <i>c</i> = 5 and <i>n</i><sub>0</sub> = 11.</p></details></li>
+
+<li><p>What is the Big-O of this code?</p>
+<pre class="java">
+for (int i = 0; i &lt; n; i++) {
+    for (int j = 1; j &lt; n; j = j * 2) {
+        count++;
+    }
+}
+</pre>
+<details><summary>Solution</summary><p>The outer loop makes <i>n</i> passes. The inner variable doubles each time, so the inner loop makes about log <i>n</i> passes. One is inside the other, so multiply: O(<i>n</i> log <i>n</i>).</p></details></li>
+
+<li><p>This method checks whether an array has a repeated value. What are its best and worst cases, in number of comparisons? Which inputs cause them?</p>
+<pre class="java">
+static boolean hasDuplicate(int[] a) {
+    for (int i = 0; i &lt; a.length; i++) {
+        for (int j = i + 1; j &lt; a.length; j++) {
+            if (a[i] == a[j]) return true;
+        }
+    }
+    return false;
+}
+</pre>
+<details><summary>Solution</summary><p>Best case: the first two elements are equal, and it stops after 1 comparison, O(1). Worst case: no value repeats (or only the last two elements match), and it makes (<i>n</i> − 1) + (<i>n</i> − 2) + … + 1 = <i>n</i>(<i>n</i> − 1)/2 comparisons, O(<i>n</i>²).</p></details></li>
+
+<li><p>One loop runs through array <code>a</code> with <i>n</i> elements. After it ends, a second loop runs through array <code>b</code> with <i>m</i> elements. What is the Big-O? What if the second loop is inside the first?</p>
+<details><summary>Solution</summary><p>One after the other: O(<i>n</i> + <i>m</i>). Nested: O(<i>n</i> · <i>m</i>). Keep both letters, because you don’t know which array is larger.</p></details></li>
+
+<li><p>How many moves does Towers of Hanoi need for 10 discs? About how long is that at one move per second?</p>
+<details><summary>Solution</summary><p>2<sup>10</sup> − 1 = 1,023 moves, which is a little over 17 minutes.</p></details></li>
+</ol>
+</section>
+
+<nav class="next" aria-label="Chapters"><a href="index.html">All chapters</a><a href="chapter-02.html">Next: Chapter 2, Linked Lists</a></nav>
+</main>
+</div>
+
+<script src="js/java.js"></script>
+<script src="js/widgets.js"></script>
+<script src="js/chapter-01.js"></script>
+</body>
+</html>

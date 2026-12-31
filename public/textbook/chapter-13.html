@@ -1,0 +1,402 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chapter 13: Graphs</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;600&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&display=swap">
+<link rel="stylesheet" href="css/book.css">
+</head>
+<body>
+<a class="skip" href="#graphs">Skip to the text</a>
+<header class="opener">
+  <nav class="top" aria-label="Book"><a href="index.html">Data Structures and Algorithm Analysis</a><span>An interactive textbook</span></nav>
+  <div class="openergrid">
+    <div>
+      <p class="chapno">Chapter 13</p>
+      <h1>Graphs</h1>
+      <p class="lead">Lists, trees and heaps are all special cases of something more general: things, and connections between them. Roads, friendships, web pages, molecules, the steps of a recipe. If you can draw it with dots and lines, it is a graph.</p>
+    </div>
+    <div id="opener" class="curves chainart" role="img" aria-label="Five dots connected by lines. A path through three of them is highlighted."></div>
+  </div>
+</header>
+
+<div class="shell">
+<details id="menu" open>
+  <summary>In this chapter</summary>
+  <nav id="toc" aria-label="Sections of this chapter">
+    <a href="#graphs"><b>13.1</b> Dots and lines</a>
+    <a href="#complete"><b>13.2</b> How many edges?</a>
+    <a href="#paths"><b>13.3</b> Paths</a>
+    <a href="#directed"><b>13.4</b> One-way streets</a>
+    <a href="#trees"><b>13.5</b> Trees are graphs</a>
+    <a href="#store"><b>13.6</b> In memory</a>
+    <a href="#depth"><b>13.7</b> Depth first</a>
+    <a href="#breadth"><b>13.8</b> Breadth first</a>
+    <a href="#bridges"><b>13.9</b> Seven bridges</a>
+    <a href="#relations"><b>13.10</b> Graphs as sets</a>
+    <a href="#review"><b>13.11</b> Review and practice</a>
+  </nav>
+</details>
+
+<main>
+
+<!-- ================================================================== 13.1 -->
+<section id="graphs">
+<h2><span>13.1</span> Dots and lines</h2>
+
+<p>A <dfn>graph</dfn> has two parts. The dots are called <dfn>vertices</dfn> (one of them is a <dfn>vertex</dfn>), and the lines between them are called <dfn>edges</dfn>. That’s all. There is no root, no first element, and no order. It also doesn’t matter where you draw the dots, or whether the lines cross. Only the connections count.</p>
+<dl class="rules twos">
+  <div><dt>Adjacent</dt><dd>Two vertices are adjacent if there is an edge between them. They are also called neighbors.</dd></div>
+  <div><dt>Incident</dt><dd>An edge is incident on the two vertices that it connects.</dd></div>
+  <div><dt>Degree</dt><dd>The degree of a vertex is the number of edges that are incident on it.</dd></div>
+  <div><dt>Written as sets</dt><dd>A graph is a pair <i>G</i> = (<i>V</i>, <i>E</i>), where <i>V</i> is the set of vertices and <i>E</i> is the set of edges.</dd></div>
+</dl>
+
+<figure class="lab" id="lab-build">
+  <figcaption><b>Interactive 13.1</b> Draw your own graph</figcaption>
+  <p class="fallback">This interactive needs JavaScript.</p>
+</figure>
+
+<p>Did you notice the sum of all degrees? It is always twice the number of edges, because every edge has two ends. So it can never be odd. You will need this small fact later in the chapter.</p>
+<p>The art of using graphs is to see them. In a social network, people are vertices and friendships are edges. In a game of chess, the positions are vertices and the moves are edges. In a timetable, two classes are adjacent if they can’t be at the same time. Once a problem is a graph, everything that is known about graphs can be used for it.</p>
+
+<div class="check" id="q-graphs">
+<p>A graph has 6 vertices, and each one has degree 3. How many edges does it have?</p>
+<ol>
+  <li data-why="This counts each edge at both of its ends.">18</li>
+  <li data-right data-why="The degrees add up to 18, and that is twice the number of edges.">9</li>
+  <li data-why="That would be the number of edges of a ring, where each vertex has degree 2.">6</li>
+</ol></div>
+</section>
+
+<!-- ================================================================== 13.2 -->
+<section id="complete">
+<h2><span>13.2</span> How many edges can there be?</h2>
+
+<p>Let’s connect everything with everything. A graph in which every vertex is adjacent to every other one is called <dfn>complete</dfn>. How many edges does it have? Each of the <i>n</i> vertices has <i>n</i> − 1 neighbors. That makes <i>n</i>(<i>n</i> − 1), but it counts each edge twice. So the number is</p>
+<p class="eq"><i>n</i>(<i>n</i> − 1) / 2</p>
+
+<figure class="lab" id="lab-complete">
+  <figcaption><b>Interactive 13.2</b> Connect everything</figcaption>
+  <p class="fallback">This interactive needs JavaScript.</p>
+</figure>
+
+<p>This is O(<i>n</i>²), and it grows fast. A graph that has nearly as many edges as possible is called <dfn>dense</dfn>. Most graphs in real life are the opposite. They are <dfn>sparse</dfn>. A social network has billions of people, but each of them has only a few hundred friends.</p>
+<p>Many algorithms depend on both numbers. So for graphs, we often use two letters in the O notation: <i>V</i> for the number of vertices and <i>E</i> for the number of edges.</p>
+
+<div class="check" id="q-complete">
+<p>20 teams play a season in which every team plays every other team once. How many games is that?</p>
+<ol>
+  <li data-why="That includes games of a team against itself, and counts the others twice.">400</li>
+  <li data-why="Here each game is counted twice, once for each team.">380</li>
+  <li data-right data-why="The season is a complete graph, and it has 20 · 19 / 2 edges.">190</li>
+</ol></div>
+</section>
+
+<!-- ================================================================== 13.3 -->
+<section id="paths">
+<h2><span>13.3</span> Getting from here to there</h2>
+
+<p>A <dfn>path</dfn> is a sequence of vertices in which each one is adjacent to the next. Think of a walk that follows the edges. If no edge is used twice, we call the path <dfn>simple</dfn>. The <dfn>length</dfn> is usually the number of edges on it.</p>
+<p>Often an edge has a number: the length of a road, the price of a ticket, the time that a message takes. Then the graph is <dfn>weighted</dfn>. In a weighted graph, we are less interested in how many edges a path has than in the sum of their weights.</p>
+
+<figure class="lab" id="lab-paths">
+  <figcaption><b>Interactive 13.3</b> Find the lightest path</figcaption>
+  <p class="fallback">This interactive needs JavaScript.</p>
+</figure>
+
+<p>A path that ends where it began is called a <dfn>cycle</dfn>. A graph without any cycle is <dfn>acyclic</dfn>. This may sound like a detail, but it makes a great difference. In a graph with cycles, a program can walk around in circles forever.</p>
+
+<h3>Is everything connected?</h3>
+<p>A graph is <dfn>connected</dfn> if there is a path from every vertex to every other vertex. If not, it falls apart into several pieces, called the <dfn>connected components</dfn>. You know them already. They are the groups of computers from Chapter 12.</p>
+
+<figure class="lab" id="lab-components">
+  <figcaption><b>Interactive 13.4</b> Take it apart</figcaption>
+  <p class="fallback">This interactive needs JavaScript.</p>
+</figure>
+
+
+<div class="check" id="q-paths">
+<p>A graph has 7 vertices and is connected. What is the smallest number of edges it can have?</p>
+<ol>
+  <li data-why="With 7 edges, there is always a cycle, so one of them could be removed.">7</li>
+  <li data-right data-why="Start with 7 separate vertices. Each useful edge joins two components.">6</li>
+  <li data-why="That could give each vertex a neighbor (almost), but not a connected graph.">3</li>
+</ol></div>
+</section>
+
+<!-- ================================================================== 13.4 -->
+<section id="directed">
+<h2><span>13.4</span> One-way streets</h2>
+
+<p>Not every connection works in both directions. A web page links to another one, but the other one may not link back. You can follow someone who doesn’t follow you. In a <dfn>directed graph</dfn>, or <i>digraph</i>, each edge is an arrow with a source and a target. In an <dfn>undirected graph</dfn>, an edge can be used in both directions.</p>
+<p>Now paths have to follow the arrows, and each vertex has two degrees: the number of arrows that come in, and the number that go out.</p>
+<p>Directed graphs without a cycle are especially useful. They are called <dfn>directed acyclic graphs</dfn>, or DAGs. They describe everything where one thing has to come before another: the steps of a recipe, the courses you need for another course, the cells of a spreadsheet.</p>
+
+<figure class="lab" id="lab-arrows">
+  <figcaption><b>Interactive 13.5</b> Turn the arrows around</figcaption>
+  <p class="fallback">This interactive needs JavaScript.</p>
+</figure>
+
+<p>An order in which every arrow points forward is called a <dfn>topological order</dfn>. It exists for every DAG. If there is a cycle, it can’t exist: each vertex on the cycle would have to come before itself.</p>
+<p>Note that a DAG can have several paths between the same two vertices. It just never brings you back.</p>
+
+<div class="check" id="q-directed">
+<p>Course B requires A, C requires A, and D requires B and C. In how many different orders can you take the four courses, one at a time?</p>
+<ol>
+  <li data-why="A has to be first and D last, but what about the other two?">1</li>
+  <li data-right data-why="A, B, C, D and A, C, B, D. Both are topological orders.">2</li>
+  <li data-why="That is the number of all orders. Most of them break a rule.">24</li>
+</ol></div>
+</section>
+
+<!-- ================================================================== 13.5 -->
+<section id="trees">
+<h2><span>13.5</span> Trees are graphs, too</h2>
+
+<p>Where do the trees of the last chapters fit in? For a mathematician, a <dfn>tree</dfn> is simply a graph that is <b>connected</b> and has <b>no cycle</b>. There is no root. Such a graph always has exactly <i>n</i> − 1 edges, and there is exactly <b>one simple path</b> between any two vertices.</p>
+<p>If you want a root, pick one. Any vertex will do. Hold the graph at this vertex and let everything else hang down.</p>
+
+<figure class="lab" id="lab-root">
+  <figcaption><b>Interactive 13.6</b> Hang it up anywhere</figcaption>
+  <p class="fallback">This interactive needs JavaScript.</p>
+</figure>
+
+<div class="scroll"><table class="text">
+<thead><tr><th>Name</th><th>What it is</th></tr></thead>
+<tbody>
+<tr><td>Free tree</td><td>Connected and acyclic, without a root</td></tr>
+<tr><td>Rooted tree</td><td>The same, with one vertex chosen as the root</td></tr>
+<tr><td>Arborescence</td><td>A rooted tree whose edges are arrows that point away from the root. From the root, there is exactly one path to every other vertex.</td></tr>
+<tr><td>Forest</td><td>Several trees, or in other words, an acyclic graph</td></tr>
+<tr><td>Linked list</td><td>A tree in which every node has at most one child</td></tr>
+</tbody></table></div>
+<p>So every tree is an acyclic graph, but not every acyclic graph is a tree. A directed graph can be acyclic and still have two paths to the same vertex, and a tree can’t.</p>
+
+<div class="check" id="q-trees">
+<p>A graph has 10 vertices, 9 edges, and it contains a cycle. What else do you know?</p>
+<ol>
+  <li data-why="A tree has no cycles.">It is a tree</li>
+  <li data-right data-why="A connected graph with 10 vertices needs at least 9 edges, and then all of them have to be useful. An edge that closes a cycle joins nothing.">It is not connected</li>
+  <li data-why="That would take 45 edges.">It is complete</li>
+</ol></div>
+</section>
+
+<!-- ================================================================== 13.6 -->
+<section id="store">
+<h2><span>13.6</span> Storing a graph</h2>
+
+<p>There are two common ways to store a graph in memory. Number the vertices from 0 to <i>V</i> − 1.</p>
+<dl class="rules">
+  <div><dt>Adjacency matrix</dt><dd>A table with a row and a column for each vertex. <code>edge[a][b]</code> tells whether there is an edge from <i>a</i> to <i>b</i>, or how much it weighs.</dd></div>
+  <div><dt>Adjacency lists</dt><dd>An array with a list for each vertex. The list <code>next[a]</code> contains all neighbors of <i>a</i>.</dd></div>
+</dl>
+
+<figure class="lab" id="lab-matrix">
+  <figcaption><b>Interactive 13.7</b> One graph, three pictures</figcaption>
+  <p class="fallback">This interactive needs JavaScript.</p>
+</figure>
+
+<p>In an undirected graph, the matrix is symmetric: the part above the diagonal is a mirror image of the part below. In the lists, each edge appears twice.</p>
+<div class="scroll"><table class="num roomy">
+<thead><tr><th class="name"></th><th>Matrix</th><th>Lists</th></tr></thead>
+<tbody>
+<tr><td class="name">Memory</td><td>O(<i>V</i>²)</td><td><b>O(<i>V</i> + <i>E</i>)</b></td></tr>
+<tr><td class="name">Is there an edge from <i>a</i> to <i>b</i>?</td><td><b>O(1)</b></td><td>O(degree of <i>a</i>)</td></tr>
+<tr><td class="name">Go through all neighbors of <i>a</i></td><td>O(<i>V</i>)</td><td><b>O(degree of <i>a</i>)</b></td></tr>
+<tr><td class="name">Add an edge</td><td><b>O(1)</b></td><td><b>O(1)</b></td></tr>
+</tbody></table></div>
+<p>The lists win for sparse graphs, and most graphs are sparse. Take a network with a million people and 200 friends each. The matrix would need 10¹² entries, and the lists need 2 · 10⁸. The matrix is better for small or dense graphs, and when you often ask for one particular edge.</p>
+
+<div class="check" id="q-store">
+<p>In the matrix of a directed graph, how do you find out how many arrows point <i>to</i> vertex 3?</p>
+<ol>
+  <li data-why="Row 3 has the arrows that start at 3.">Count the entries in row 3</li>
+  <li data-right data-why="edge[a][3] is set for every a that has an arrow to 3. With lists, you would have to look through all of them.">Count the entries in column 3</li>
+  <li data-why="This is the number of arrows that leave 3.">Look at the length of next[3]</li>
+</ol></div>
+</section>
+
+<!-- ================================================================== 13.7 -->
+<section id="depth">
+<h2><span>13.7</span> Depth first</h2>
+
+<p>How do you visit every vertex of a graph? In a tree, it was easy: visit the node, then visit its children with recursion. Try this with a graph, and you walk into a trap. From <i>a</i> you go to <i>b</i>, and from <i>b</i> back to <i>a</i>, forever.</p>
+<p>The solution is as old as the story of Hansel and Gretel: leave marks. Every vertex gets a flag, <code>visited</code>. You set it when you arrive, and you never go to a vertex that is marked. The rest is the same as with a tree. This is <dfn>depth-first search</dfn>, or DFS.</p>
+
+<figure class="lab" id="lab-dfs">
+  <figcaption><b>Interactive 13.8</b> Depth-first search</figcaption>
+  <p class="fallback">This interactive needs JavaScript.</p>
+</figure>
+
+<p>DFS goes as deep as it can. When it gets stuck, it returns to the last vertex that still has an unvisited neighbor. The edges that it used form a tree.</p>
+<p>Each vertex is visited once, and at each visit, we look at all its edges. With adjacency lists, this takes <b>O(<i>V</i> + <i>E</i>)</b>. You can’t do better than that if you want to see everything. With a matrix, it is O(<i>V</i>²), because finding the neighbors means reading a whole row.</p>
+<p>This simple method can answer many questions. Is the graph connected? Start anywhere and see if every vertex gets a mark. Is there a path from <i>a</i> to <i>b</i>? Start at <i>a</i> and see if <i>b</i> gets one. Is there a cycle in an undirected graph? Yes, if you ever meet a marked vertex that isn’t the one you just came from.</p>
+
+<div class="check" id="q-depth">
+<p>You run DFS on a graph that isn’t connected. What happens?</p>
+<ol>
+  <li data-why="Each vertex is visited at most once, so it always ends.">It never ends</li>
+  <li data-right data-why="To see everything, start again from any vertex that isn’t marked. The number of starts is the number of components.">It visits only the component of the start vertex</li>
+  <li data-why="Unconnected vertices are simply never found.">It crashes</li>
+</ol></div>
+</section>
+
+<!-- ================================================================== 13.8 -->
+<section id="breadth">
+<h2><span>13.8</span> Breadth first</h2>
+
+<p>DFS finds a path, but often a strange one. If you want the <i>shortest</i> one, search in rings. First all vertices that are one step away, then all that are two steps away, and so on. This is <dfn>breadth-first search</dfn>, or BFS. In Chapter 8, you did it with trees and a queue, and it works the same way here. Only the marks are new.</p>
+
+<figure class="lab" id="lab-bfs">
+  <figcaption><b>Interactive 13.9</b> Breadth-first search</figcaption>
+  <p class="fallback">This interactive needs JavaScript.</p>
+</figure>
+
+<p>When a vertex is found, its distance is one more than the distance of the vertex that found it. Because of the queue, near vertices are always handled before far ones. So the first time a vertex is found, it is found on a <b>shortest path</b>. The time is O(<i>V</i> + <i>E</i>) again.</p>
+<p>Be careful: “shortest” means the fewest <i>edges</i> here. BFS knows nothing about weights. For weighted graphs, we need the algorithm from Chapter 15.</p>
+
+<figure class="lab" id="lab-grid">
+  <figcaption><b>Interactive 13.10</b> Two ways through the same maze</figcaption>
+  <p class="fallback">This interactive needs JavaScript.</p>
+</figure>
+
+
+<div class="check" id="q-breadth">
+<p>You want to know if two people are connected by at most three friendships. What do you use?</p>
+<ol>
+  <li data-why="This may work, but it can visit the same people again and again on different paths, or miss a short path if you only use marks.">DFS, and stop after three levels</li>
+  <li data-right data-why="BFS finds everyone at the smallest possible distance.">BFS, and stop when the distance would be larger than 3</li>
+  <li data-why="This is a way to store the graph. You would still need a search.">An adjacency matrix</li>
+</ol></div>
+</section>
+
+<!-- ================================================================== 13.9 -->
+<section id="bridges">
+<h2><span>13.9</span> Seven bridges</h2>
+
+<p>All of this began with a walk. In the 18th century, the city of Königsberg in Prussia lay on both sides of a river, with two islands in the middle. Seven bridges connected the four parts. The people wondered: can you walk through the city, cross <b>every bridge exactly once</b>, and end up where you started?</p>
+
+<figure class="lab" id="lab-bridges">
+  <figcaption><b>Interactive 13.11</b> Cross every bridge once</figcaption>
+  <p class="fallback">This interactive needs JavaScript.</p>
+</figure>
+
+<p>In 1736, Leonhard Euler showed that nobody will ever succeed. He threw away everything that didn’t matter: the houses, the streets, the length of the bridges. What was left were four dots and seven lines. It was the first graph.</p>
+<p>His argument is short. Whenever you come to a vertex, you have to leave it again, over a different bridge. So the bridges at each vertex are used up in <i>pairs</i>. This only works if the number is even. A walk like this is called an <dfn>Eulerian circuit</dfn>, and here is the full result:</p>
+<div class="def">
+<p>A connected graph has an Eulerian circuit exactly if <b>every</b> vertex has an even degree.</p>
+</div>
+<p>If exactly two vertices have an odd degree, you can still walk over every edge once, but you have to start at one of them and end at the other. In Königsberg, all four degrees are odd.</p>
+
+<div class="check" id="q-bridges">
+<p>A graph has exactly one vertex with an odd degree. Does it have an Eulerian circuit?</p>
+<ol>
+  <li data-why="Every vertex on a circuit has to be left as often as it is entered, also the first one.">Yes, starting at that vertex</li>
+  <li data-why="That needs exactly two vertices with an odd degree.">No, but there is a path</li>
+  <li data-right data-why="The sum of all degrees is twice the number of edges, so it is even. The number of odd vertices can’t be 1.">There is no such graph</li>
+</ol></div>
+</section>
+
+<!-- ================================================================== 13.10 -->
+<section id="relations">
+<h2><span>13.10</span> A closer look at the sets</h2>
+
+<p>Let’s look at the definition <i>G</i> = (<i>V</i>, <i>E</i>) once more. If the vertices are <i>V</i> = <dfn>a, b, c, d, e</dfn>, then an edge is an <dfn>ordered pair</dfn> of vertices, such as (a, b). Unlike in a set, the order matters in a pair. (a, b) is an arrow from a to b, and (b, a) is a different one. So the plain definition describes a <i>directed</i> graph.</p>
+<p>A set of pairs like this is what mathematicians call a <i>relation</i> on <i>V</i>. That is why the words for relations fit graphs as well:</p>
+<div class="scroll"><table class="text">
+<thead><tr><th>In terms of sets</th><th>In terms of graphs</th></tr></thead>
+<tbody>
+<tr><td><i>E</i> ⊆ <i>V</i> × <i>V</i></td><td>Each edge connects two vertices of the graph.</td></tr>
+<tr><td><i>E</i> is symmetric: if (a, b) is in <i>E</i>, then (b, a) is, too</td><td>The graph is undirected.</td></tr>
+<tr><td>(a, b), (b, d), (d, e) are in <i>E</i></td><td>There is a path a, b, d, e. Each pair begins with the end of the one before.</td></tr>
+<tr><td>(a, b), (b, d), (d, a) are in <i>E</i></td><td>There is a cycle. The last pair ends where the first one began.</td></tr>
+<tr><td><i>E</i> contains (a, a)</td><td>There is a loop, an edge from a vertex to itself.</td></tr>
+</tbody></table></div>
+<p>An undirected edge is then just a short way to write two pairs. That is exactly what you saw in the matrix, where each line was stored twice.</p>
+
+<div class="check" id="q-relations">
+<p><i>E</i> = <dfn>(a, b), (b, a), (b, c)</dfn>. Which statement is right?</p>
+<ol>
+  <li data-right data-why="(b, c) is there, but (c, b) is not.">This is a directed graph that isn’t symmetric</li>
+  <li data-why="Then (c, b) would have to be in E as well.">This is an undirected graph with two edges</li>
+  <li data-why="The pairs (a, b) and (b, a) are different, so they can both be in the set.">This is not a graph, because a and b appear twice</li>
+</ol></div>
+</section>
+
+<!-- ================================================================== 13.11 -->
+<section id="review">
+<h2><span>13.11</span> Review and practice</h2>
+
+
+<h3>The chapter in eight sentences</h3>
+<ul class="recap">
+  <li>A graph consists of vertices and edges, and the sum of all degrees is twice the number of edges.</li>
+  <li>A complete graph has <i>n</i>(<i>n</i> − 1) / 2 edges, but most real graphs are sparse.</li>
+  <li>A path follows the edges, a cycle is a path that comes back to its start, and a graph is connected if there is a path between any two vertices.</li>
+  <li>In a directed graph, the edges are arrows, and a directed graph without cycles is a DAG, whose vertices can be put into a topological order.</li>
+  <li>A tree is a connected graph without cycles, and any vertex can be its root.</li>
+  <li>An adjacency matrix needs O(<i>V</i>²) memory, and adjacency lists need O(<i>V</i> + <i>E</i>).</li>
+  <li>DFS uses recursion and BFS uses a queue, both need marks and take O(<i>V</i> + <i>E</i>), and BFS finds paths with the fewest edges.</li>
+  <li>A connected graph has a round trip that uses every edge exactly once if and only if all degrees are even.</li>
+</ul>
+
+<h3>Write it yourself</h3>
+
+<figure class="lab" id="lab-write">
+  <figcaption><b>Interactive 13.12</b> Questions about graphs</figcaption>
+  <p class="fallback">This interactive needs JavaScript.</p>
+</figure>
+
+
+<h3>Practice problems</h3>
+
+<ol class="problems">
+<li><p>At a party, 9 people shake hands. Each of them claims to have shaken exactly 5 hands. Can that be true?</p>
+<details><summary>Solution</summary><p>No. The degrees would add up to 45, and the sum of all degrees has to be even.</p></details></li>
+
+<li><p>A graph has 8 vertices and 28 edges, and no two edges connect the same pair. What kind of graph is it?</p>
+<details><summary>Solution</summary><p>It is complete, because 8 · 7 / 2 = 28 is the largest possible number.</p></details></li>
+
+<li><p>How many entries does the adjacency matrix of an undirected graph with 100 vertices and 300 edges have? How many of them are set? And how many entries are in all adjacency lists together?</p>
+<details><summary>Solution</summary><p>The matrix has 10,000 entries, and 600 are set, two for each edge. The lists have 600 entries as well.</p></details></li>
+
+<li><p>Draw a directed graph with four vertices that has no cycle and as many edges as possible. How many are there?</p>
+<details><summary>Solution</summary><p>Put the vertices in a row and draw an arrow from each one to all that come later. That is 3 + 2 + 1 = 6 edges. One more would have to point backwards and close a cycle.</p></details></li>
+
+<li><p>The adjacency lists are 0: 1, 2. 1: 0, 3. 2: 0, 3. 3: 1, 2, 4. 4: 3. In which order does DFS visit the vertices, starting at 0? And BFS?</p>
+<details><summary>Solution</summary><p>DFS: 0, 1, 3, 2, 4. From 1, it goes on to 3, and from there to 2 first. BFS: 0, 1, 2, 3, 4.</p></details></li>
+
+<li><p>An undirected graph has 12 vertices, 9 edges and no cycle. How many components does it have?</p>
+<details><summary>Solution</summary><p>3. Without a cycle, each edge joins two components, so every edge makes the number smaller by one: 12 − 9 = 3.</p></details></li>
+
+<li><p>Can you draw the letter K in one stroke, without going over a line twice? And the letter B?</p>
+<details><summary>Solution</summary><p>K has a vertex of degree 4 (or two of degree 3) in the middle, and four ends of degree 1. So at least four vertices are odd, and it is impossible. B has a vertical line and two bows. The top and the bottom corner have degree 2, and the middle has degree 4. All are even, so you can, and you even end where you started.</p></details></li>
+
+<li><p>How can you find out in O(<i>V</i> + <i>E</i>) whether you can color the vertices of a graph with two colors, so that neighbors always have different colors?</p>
+<details><summary>Solution</summary><p>Use BFS or DFS. The start gets one color, and each vertex that is found gets the opposite color of the one that found it. If you meet a neighbor that is marked already and has the <i>same</i> color, it is impossible. Such graphs are called bipartite.</p></details></li>
+
+<li><p>A web page can link to any other page. A crawler starts at one page and follows the links. Why does it need marks, and why is BFS a better choice than DFS?</p>
+<details><summary>Solution</summary><p>Pages link back to each other, so without marks it would go around in circles. DFS would follow one chain of links far away from the start. BFS visits the pages close to the start first, and you can stop at any time with a sensible result.</p></details></li>
+
+<li><p>A maze from Chapter 12 has 180 rooms. As a graph, with rooms as vertices and openings as edges, what is it? How many edges does it have?</p>
+<details><summary>Solution</summary><p>It is a tree: connected, and without cycles. So it has 179 edges, and there is exactly one simple path between any two rooms.</p></details></li>
+</ol>
+
+<nav class="next" aria-label="Chapters"><a href="chapter-12.html">Previous: Chapter 12, Sets</a><a href="index.html">All chapters</a><a href="chapter-14.html">Next: Chapter 14, Minimum Spanning Trees</a></nav>
+</section>
+
+</main>
+</div>
+
+<script src="js/java.js"></script>
+<script src="js/widgets.js"></script>
+<script src="js/memory.js"></script>
+<script src="js/labs.js"></script>
+<script src="js/tree.js"></script>
+<script src="js/graph.js"></script>
+<script src="js/chapter-13.js"></script>
+</body>
+</html>

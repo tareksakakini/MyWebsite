@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chapter 5: Binary Search &amp; Basic Sorting</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;600&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&display=swap">
+<link rel="stylesheet" href="css/book.css">
+</head>
+<body>
+<a class="skip" href="#guess">Skip to the text</a>
+<header class="opener">
+  <nav class="top" aria-label="Book"><a href="index.html">Data Structures and Algorithm Analysis</a><span>An interactive textbook</span></nav>
+  <div class="openergrid">
+    <div>
+      <p class="chapno">Chapter 5</p>
+      <h1>Binary Search &amp; Basic Sorting</h1>
+      <p class="lead">Finding one name among a million takes twenty looks, if the names are in order. That “if” is what most of this chapter is about. First we search by cutting the problem in half again and again. Then we look at four ways to put things in order, and find out why one small change makes a slow method fast.</p>
+    </div>
+    <div id="opener" class="curves chainart" role="img" aria-label="Nine bars in order of height. The middle one is marked, then the middle of the right half, and then one next to it."></div>
+  </div>
+</header>
+
+<div class="shell">
+<details id="menu" open>
+  <summary>In this chapter</summary>
+  <nav id="toc" aria-label="Sections of this chapter">
+    <a href="#guess"><b>5.1</b> A guessing game</a>
+    <a href="#binary"><b>5.2</b> Binary search</a>
+    <a href="#fast"><b>5.3</b> How fast is it?</a>
+    <a href="#judging"><b>5.4</b> Judging a sort</a>
+    <a href="#bubble"><b>5.5</b> Bubble sort</a>
+    <a href="#selection"><b>5.6</b> Selection sort</a>
+    <a href="#insertion"><b>5.7</b> Insertion sort</a>
+    <a href="#shell"><b>5.8</b> Shell sort</a>
+    <a href="#compare"><b>5.9</b> Side by side</a>
+    <a href="#review"><b>5.10</b> Review and practice</a>
+  </nav>
+</details>
+
+<main>
+
+<!-- ================================================================== 5.1 -->
+<section id="guess">
+<h2><span>5.1</span> A guessing game</h2>
+
+<p>Think of a number from 1 to 100. I will guess, and you only tell me “too low” or “too high”. How many guesses do I need?</p>
+<p>Going 1, 2, 3 and so on could take 100. Guessing 50 first is much better, because either answer rules out half of the numbers at once. The next guess is the middle of what is left, and so on. Play it from the other side: the page has picked a number, and you guess.</p>
+
+<figure class="lab" id="lab-guess">
+  <figcaption><b>Interactive 5.1</b> Find the number</figcaption>
+  <p class="fallback">This interactive needs JavaScript.</p>
+</figure>
+
+<p>If you always take the middle, 100 candidates shrink to at most 50, then 25, 12, 6, 3 and 1. So 7 guesses are always enough. That is the whole idea of <dfn>binary search</dfn>. But notice what makes it work: “too low” rules out every smaller number as well. This is only true because the numbers are <i>in order</i>.</p>
+
+<div class="check" id="q-guess">
+<p>You guess 60 and hear “too high”. What do you know now?</p>
+<ol>
+  <li data-why="You know much more than that. All larger numbers are too high as well.">It isn’t 60, and nothing else</li>
+  <li data-right data-why="One answer removes 60 and all the numbers above it.">Everything from 60 up can be ruled out</li>
+  <li data-why="It could be any number from 1 to 59.">The number is 59</li>
+</ol></div>
+</section>
+
+<!-- ================================================================== 5.2 -->
+<section id="binary">
+<h2><span>5.2</span> Binary search in an array</h2>
+
+<p>In a sorted array, the candidates are the positions between two indexes, <code>low</code> and <code>high</code>. At the start, that is the whole array. Look at the element in the middle and compare it with the target:</p>
+<dl class="rules">
+  <div><dt>It is equal</dt><dd>Found it.</dd></div>
+  <div><dt>It is too small</dt><dd>The target can only be further right. Set <code>low = mid + 1</code>.</dd></div>
+  <div><dt>It is too large</dt><dd>The target can only be further left. Set <code>high = mid - 1</code>.</dd></div>
+</dl>
+<p>Repeat until the target is found, or until <code>low</code> moves past <code>high</code>. Then no candidates are left, and the target isn’t there. Choose a target and step through it. Then compare the loop with the recursive version, which does exactly the same thing.</p>
+
+<figure class="lab" id="lab-binary">
+  <figcaption><b>Interactive 5.2</b> Search a sorted array</figcaption>
+  <p class="fallback">This interactive needs JavaScript.</p>
+</figure>
+
+<p>Binary search is famous for being easy to explain and easy to get wrong. These are the classic mistakes:</p>
+<dl class="rules">
+  <div><dt>Keeping <code>mid</code></dt><dd>If you write <code>low = mid</code> instead of <code>low = mid + 1</code>, the range can stop shrinking. With two candidates left, <code>mid</code> is equal to <code>low</code>, and the loop never ends. The middle has been checked, so leave it out.</dd></div>
+  <div><dt>Stopping too early</dt><dd>With <code>low &lt; high</code> as the condition, the last remaining candidate is never looked at.</dd></div>
+  <div><dt>Overflow</dt><dd><code>(low + high) / 2</code> goes wrong when the sum is larger than an <code>int</code> can hold. <code>low + (high - low) / 2</code> gives the same middle and is always safe. This bug sat in Java’s own library for years.</dd></div>
+  <div><dt>Forgetting to sort</dt><dd>On an unsorted array, binary search still returns an answer. It is just not one you can trust.</dd></div>
+</dl>
+
+<div class="check" id="q-binary">
+<p>A sorted array has 13 elements. Which index does binary search look at first, and which one next if the element there is too small?</p>
+<ol>
+  <li data-why="After the first look, the range is 7 to 12. The next look is in the middle of it, not at its start.">6, then 7</li>
+  <li data-right data-why="(0 + 12) / 2 = 6. Then low = 7, and (7 + 12) / 2 = 9, because the fraction is dropped.">6, then 9</li>
+  <li data-why="The indexes go from 0 to 12, so the middle is 6.">7, then 10</li>
+</ol></div>
+</section>
+
+<!-- ================================================================== 5.3 -->
+<section id="fast">
+<h2><span>5.3</span> How fast is it?</h2>
+
+<p>Every look cuts the number of candidates in half. How often can you halve <i>n</i> until one is left? That is what a logarithm counts: about log₂ <i>n</i> times. Binary search is O(log <i>n</i>). A simple search from front to back, called <dfn>sequential search</dfn>, is O(<i>n</i>).</p>
+<p>The difference is hard to imagine, so try some sizes.</p>
+
+<figure class="lab" id="lab-looks">
+  <figcaption><b>Interactive 5.3</b> Looks needed, at most</figcaption>
+  <p class="fallback">This interactive needs JavaScript.</p>
+</figure>
+
+<p>A thousand times more data costs only ten more looks. This is why nearly every search in a database, a phone book or a dictionary relies on some kind of order.</p>
+<p>The catch is that somebody has to create that order first. Is it worth it? Not for a single search. Sequential search is done before the sorting has even finished. But the more often you search, the more it pays off. In the calculator below, sorting costs about <i>n</i> log₂ <i>n</i> steps, which is what the good algorithms in Chapter 6 achieve.</p>
+
+<figure class="lab" id="lab-worth">
+  <figcaption><b>Interactive 5.4</b> Is it worth sorting first?</figcaption>
+  <p class="fallback">This interactive needs JavaScript.</p>
+</figure>
+
+
+<div class="check" id="q-fast">
+<p>Binary search needs at most 20 looks in an array of 1,000,000 elements. How many in an array of 2,000,000?</p>
+<ol>
+  <li data-why="Doubling the data doesn’t double the work. That would be O(n).">40</li>
+  <li data-right data-why="The first look cuts 2,000,000 down to 1,000,000. Then it needs 20 more.">21</li>
+  <li data-why="That would be 20 squared. The number of looks grows far more slowly.">400</li>
+</ol></div>
+</section>
+
+<!-- ================================================================== 5.4 -->
+<section id="judging">
+<h2><span>5.4</span> What makes a good sorting algorithm?</h2>
+
+<p><dfn>Sorting</dfn> means putting items in order: scores from high to low, file names from A to Z, orders by date. We will always sort numbers from small to large. Anything else you can compare works the same way.</p>
+<p>There are dozens of algorithms for it, and each has its strengths. We compare them using four questions.</p>
+<dl class="rules">
+  <div><dt>How much time?</dt><dd>The Big-O of the average case, but also of the best and the worst. Some algorithms are much faster when the data is nearly in order already. Others don’t notice.</dd></div>
+  <div><dt>How much extra memory?</dt><dd>The <dfn>auxiliary space</dfn>. An algorithm that only needs a few variables, and sorts within the array itself, is called <dfn>in-place</dfn>. Others need a second array.</dd></div>
+  <div><dt>Is it stable?</dt><dd>What happens to two items that are equal? A <dfn>stable</dfn> sort keeps them in their original order. For plain numbers nobody can tell. For records with several fields it matters a lot, as we will see in section 5.9.</dd></div>
+  <div><dt>Is it online?</dt><dd>An <dfn>online</dfn> algorithm can take in new items while it works. The others need to have everything at the start.</dd></div>
+</dl>
+<p>Four algorithms follow. The first three are simple and slow, O(<i>n</i>²). They are worth knowing anyway: for a few dozen items they are perfectly fine, and the fast algorithms build on them. In the code, <code>swap(a, i, j)</code> exchanges two elements:</p>
+<pre class="java">
+static void swap(int[] a, int i, int j) {
+    int t = a[i];
+    a[i] = a[j];
+    a[j] = t;
+}
+</pre>
+
+<div class="check" id="q-judging">
+<p>A list of people is sorted by name. You sort it again, by city, with a stable algorithm. What do you get?</p>
+<ol>
+  <li data-why="That can happen with an unstable sort. A stable one keeps the earlier order among equal cities.">The cities are in order, and within a city the names are in no particular order</li>
+  <li data-right data-why="People from the same city are equal in the second sort, so they keep the order they had, which is by name.">The cities are in order, and within each city the names are still in order</li>
+  <li data-why="The last sort decides the main order.">The names are in order, and the cities are mixed</li>
+</ol></div>
+</section>
+
+<!-- ================================================================== 5.5 -->
+<section id="bubble">
+<h2><span>5.5</span> Bubble sort</h2>
+
+<p>The simplest idea: whenever two neighbors are in the wrong order, swap them. <dfn>Bubble sort</dfn> walks from the end of the array to the front, comparing neighbors. A small value that is picked up along the way travels with the walk, like a bubble rising in water. After the first pass, the smallest element is at index 0, where it belongs. The next pass puts the second smallest at index 1, and so on.</p>
+
+<figure class="lab" id="lab-bubble">
+  <figcaption><b>Interactive 5.5</b> Bubble sort</figcaption>
+  <p class="fallback">This interactive needs JavaScript.</p>
+</figure>
+
+<p>How much work is that? The first pass makes <i>n</i> − 1 comparisons, the next one <i>n</i> − 2, and the last one makes 1. As you know from Chapter 1, that adds up to <i>n</i>(<i>n</i> − 1)/2, which is O(<i>n</i>²). The two nested loops tell the same story.</p>
+<p>What makes it even slower in practice is all the swapping. A value that belongs far away gets there one step at a time, and each step costs a full swap.</p>
+
+<details class="aside"><summary>Can it stop early?</summary>
+<p>Yes. If a whole pass makes no swap, everything is in order. Keep a <code>boolean swapped</code>, set it to <code>false</code> at the start of each pass and to <code>true</code> at each swap, and stop when it is still <code>false</code> after a pass. On an array that is already sorted, the first pass is then also the last, which makes the best case O(<i>n</i>). The average and the worst case stay O(<i>n</i>²).</p>
+</details>
+
+<div class="check" id="q-bubble">
+<p>After two complete passes of this bubble sort, what do you know for certain?</p>
+<ol>
+  <li data-why="This version moves small values to the front. The large ones may still be anywhere behind them.">The two largest elements are at the end</li>
+  <li data-right data-why="Each pass brings the smallest remaining element to the front of the unsorted part.">The two smallest elements are at indexes 0 and 1</li>
+  <li data-why="Every pass puts one more element in its final place.">Nothing yet</li>
+</ol></div>
+</section>
+
+<!-- ================================================================== 5.6 -->
+<section id="selection">
+<h2><span>5.6</span> Selection sort</h2>
+
+<p>Bubble sort moves things around before it knows where they belong. <dfn>Selection sort</dfn> looks first and moves later. It scans the unsorted part for the smallest element, remembers its index in <code>best</code>, and makes a single swap at the end of the scan. Then it does the same with what is left.</p>
+
+<figure class="lab" id="lab-selection">
+  <figcaption><b>Interactive 5.6</b> Selection sort</figcaption>
+  <p class="fallback">This interactive needs JavaScript.</p>
+</figure>
+
+<p>The number of comparisons is the same as for bubble sort, <i>n</i>(<i>n</i> − 1)/2. It is always the same, no matter how the array looks at the start. The scan can’t stop early, because the smallest element could be the very last one. So best, average and worst case are all O(<i>n</i>²).</p>
+<p>The number of swaps is another matter. There is at most one per pass, so at most <i>n</i> − 1 in total. If the items are expensive to move, that counts.</p>
+<p>The single swap has a hidden price, though. It can carry an element across the whole array, past others that are equal to it. <b>Selection sort with swaps is not stable.</b> Take 5a, 5b, 2. The first pass swaps 5a with 2 and gives 2, 5b, 5a. The two fives have changed places.</p>
+
+<div class="check" id="q-selection">
+<p>You run selection sort on an array of 100 elements that is already sorted. How many comparisons does it make?</p>
+<ol>
+  <li data-why="That would be enough to check that it is sorted, but selection sort doesn’t know that. It still scans the rest in every pass.">99</li>
+  <li data-right data-why="100 × 99 / 2 = 4,950, the same as for any other array of this size.">4,950</li>
+  <li data-why="It has no way of knowing that the array is sorted without comparing.">0</li>
+</ol></div>
+</section>
+
+<!-- ================================================================== 5.7 -->
+<section id="insertion">
+<h2><span>5.7</span> Insertion sort</h2>
+
+<p>This is how most people sort a hand of cards. The cards on the left are already in order. Take the next one out, slide the larger ones to the right until there is a gap in the correct place, and put it in.</p>
+<p><dfn>Insertion sort</dfn> does that with an array. The part before index <code>i</code> is always sorted. Element <code>i</code> is saved in <code>value</code>. The inner loop moves larger elements one step to the right, and stops as soon as it meets one that isn’t larger. Try it with different starting orders, and compare the number of steps.</p>
+
+<figure class="lab" id="lab-insertion">
+  <figcaption><b>Interactive 5.7</b> Insertion sort</figcaption>
+  <p class="fallback">This interactive needs JavaScript.</p>
+</figure>
+
+<p>That early stop makes all the difference. On average, a new value only travels past half of the sorted part. And if the array is already sorted, the inner loop stops at once every time. Then there are <i>n</i> − 1 comparisons and nothing moves: the best case is <b>O(<i>n</i>)</b>. The worst case is an array in reverse order, where every value has to travel all the way. That is O(<i>n</i>²).</p>
+<p>Three more things speak for it. Moving an element is cheaper than swapping two. It is stable, because a value stops <i>behind</i> those that are equal to it. And it is online: if a new item arrives, just insert it into the sorted part.</p>
+<p>For small arrays, insertion sort is hard to beat. Java’s own sorting methods switch to it when only a few dozen elements are left.</p>
+
+<div class="check" id="q-insertion">
+<p>Which array would insertion sort finish the fastest?</p>
+<ol>
+  <li data-why="That is the worst case. Every value has to move to the front.">8, 7, 6, 5, 4, 3, 2, 1</li>
+  <li data-right data-why="Every value is at most one step away from its place, so the inner loop never runs more than once.">2, 1, 4, 3, 6, 5, 8, 7</li>
+  <li data-why="The values 1 to 4 each have to travel past four larger ones.">5, 6, 7, 8, 1, 2, 3, 4</li>
+</ol></div>
+</section>
+
+<!-- ================================================================== 5.8 -->
+<section id="shell">
+<h2><span>5.8</span> Shell sort: taking bigger steps</h2>
+
+<p>Insertion sort has one weakness. Elements move only one step at a time. A small value at the far end needs <i>n</i> steps to get to the front. In 1959, Donald Shell had an idea that is easy to describe: let them jump first.</p>
+<p>Pick a distance, called the <dfn>gap</dfn>. With a gap of 4, look only at the elements 0, 4, 8, 12 and so on. They form a small array of their own, and we can sort it by insertion. The same goes for 1, 5, 9, 13, and for the two other groups. Move the slider to see the groups.</p>
+
+<figure class="lab" id="lab-gaps">
+  <figcaption><b>Interactive 5.8</b> Arrays inside an array</figcaption>
+  <p class="fallback">This interactive needs JavaScript.</p>
+</figure>
+
+<p>When all groups are sorted, the array is called <dfn><i>h</i>-sorted</dfn>, where <i>h</i> is the gap. It isn’t in order yet, but it is much closer. No element is very far from its place. Then use a smaller gap and do it again. The last gap is always 1, which is plain insertion sort, guaranteed to finish the job. But by now there isn’t much left for it to do, and insertion sort is fast on data that is nearly in order.</p>
+<p>It helps that nothing gets undone: if an array is 4-sorted and you then 2-sort it, it is still 4-sorted.</p>
+
+<figure class="lab" id="lab-shell">
+  <figcaption><b>Interactive 5.9</b> Shell sort</figcaption>
+  <p class="fallback">This interactive needs JavaScript.</p>
+</figure>
+
+
+<h3>Which gaps?</h3>
+<p>Any sequence works, as long as it ends with 1. Some are much better than others.</p>
+<div class="scroll"><table class="num roomy">
+<thead><tr><th class="name">Proposed by</th><th>Gaps, from small to large</th><th>Worst case</th></tr></thead>
+<tbody>
+<tr><td class="name">Shell, 1959</td><td>1, …, <i>n</i>/8, <i>n</i>/4, <i>n</i>/2</td><td>O(<i>n</i>²)</td></tr>
+<tr><td class="name">Hibbard, 1963</td><td>1, 3, 7, 15, 31, …, 2<sup>k</sup> − 1</td><td>O(<i>n</i><sup>1.5</sup>)</td></tr>
+<tr><td class="name">Knuth, 1973</td><td>1, 4, 13, 40, 121, …, (3<sup>k</sup> − 1)/2</td><td>O(<i>n</i><sup>1.5</sup>)</td></tr>
+<tr><td class="name">Sedgewick, 1986</td><td>1, 5, 19, 41, 109, …</td><td>O(<i>n</i><sup>1.33</sup>)</td></tr>
+</tbody></table></div>
+<p>Shell’s own gaps have a flaw. When <i>n</i> is a power of 2, all gaps except the last one are even. So elements at even indexes and elements at odd indexes don’t meet until the final pass. Good sequences avoid gaps that share a divisor.</p>
+<p>Shell sort was the first algorithm to break through the O(<i>n</i>²) barrier, and for a while nothing faster was known. Nobody has yet found the best possible sequence. Shell sort isn’t stable, since equal elements in different groups can overtake each other. But it is short, it needs no extra memory, and it is quite fast for medium-sized arrays.</p>
+
+<div class="check" id="q-shell">
+<p>Why does Shell sort end with a gap of 1?</p>
+<ol>
+  <li data-why="It may well be fast, but that isn’t the reason it is needed.">Because it is the fastest pass</li>
+  <li data-right data-why="With larger gaps, each group is sorted, but the groups haven’t been compared with each other. A pass with gap 1 is a complete insertion sort.">Because only then are neighbors compared, which guarantees that the array is sorted</li>
+  <li data-why="With gap 1, there is one single group with all the elements in it.">Because each element is its own group</li>
+</ol></div>
+</section>
+
+<!-- ================================================================== 5.9 -->
+<section id="compare">
+<h2><span>5.9</span> Side by side</h2>
+
+
+<h3>Who keeps equal items in order?</h3>
+<p>These songs are listed by title. Now sort them by stars. With a stable sort, songs with the same number of stars stay in alphabetical order.</p>
+
+<figure class="lab" id="lab-stable">
+  <figcaption><b>Interactive 5.10</b> Sort by stars</figcaption>
+  <p class="fallback">This interactive needs JavaScript.</p>
+</figure>
+
+
+<h3>Who is the fastest?</h3>
+<p>Below, all four algorithms sort copies of the same array, and the page counts comparisons of elements. Change the kind of array and watch how the ranking changes.</p>
+
+<figure class="lab" id="lab-race">
+  <figcaption><b>Interactive 5.11</b> Four algorithms, one array</figcaption>
+  <p class="fallback">This interactive needs JavaScript.</p>
+</figure>
+
+<div class="scroll"><table class="num roomy">
+<thead><tr><th class="name"></th><th>Bubble</th><th>Selection</th><th>Insertion</th><th>Shell</th></tr></thead>
+<tbody>
+<tr><td class="name">Average time</td><td>O(<i>n</i>²)</td><td>O(<i>n</i>²)</td><td>O(<i>n</i>²)</td><td>depends on the gaps</td></tr>
+<tr><td class="name">Best case</td><td>O(<i>n</i>²)∗</td><td>O(<i>n</i>²)</td><td><b>O(<i>n</i>)</b></td><td>O(<i>n</i> log <i>n</i>)</td></tr>
+<tr><td class="name">Worst case</td><td>O(<i>n</i>²)</td><td>O(<i>n</i>²)</td><td>O(<i>n</i>²)</td><td>depends on the gaps</td></tr>
+<tr><td class="name">Extra memory</td><td>O(1)</td><td>O(1)</td><td>O(1)</td><td>O(1)</td></tr>
+<tr><td class="name">Stable</td><td>yes</td><td><b>no</b></td><td>yes</td><td><b>no</b></td></tr>
+<tr><td class="name">Online</td><td>no</td><td>no</td><td><b>yes</b></td><td>no</td></tr>
+</tbody></table></div>
+<p><small>∗ O(<i>n</i>) if it stops after a pass without swaps.</small></p>
+<p>Big-O says that three of them are equal. In practice, insertion sort is usually the best of the three, and bubble sort the worst. Remember what Chapter 1 said about constant factors: O(<i>n</i>²) tells you how the time grows, not how long it takes.</p>
+
+<div class="check" id="q-compare">
+<p>Records arrive one at a time, and the list has to be in order at every moment. Which algorithm fits?</p>
+<ol>
+  <li data-why="It needs to see everything before it can be sure which element is the smallest.">Selection sort</li>
+  <li data-right data-why="It is online. Each new record is inserted into the part that is already sorted.">Insertion sort</li>
+  <li data-why="It works with groups of the whole array, so it has to have all the data at the start.">Shell sort</li>
+</ol></div>
+</section>
+
+<!-- ================================================================== 5.10 -->
+<section id="review">
+<h2><span>5.10</span> Review and practice</h2>
+
+
+<h3>The chapter in eight sentences</h3>
+<ul class="recap">
+  <li>Binary search looks at the middle and throws away the half that can’t contain the target.</li>
+  <li>It needs a sorted array, and at most about log₂ <i>n</i> looks.</li>
+  <li>We judge a sort by its time, its extra memory, and whether it is stable and online.</li>
+  <li>Bubble sort swaps neighbors that are in the wrong order, over and over.</li>
+  <li>Selection sort finds the smallest remaining element and swaps it into place, always with the same number of comparisons.</li>
+  <li>Insertion sort grows a sorted part, and is O(<i>n</i>) when the data is already in order.</li>
+  <li>Shell sort is insertion sort with gaps that shrink to 1, so that elements can travel far in one jump.</li>
+  <li>All four work in place, and only bubble sort and insertion sort are stable.</li>
+</ul>
+
+<h3>Write it yourself</h3>
+<p>Four methods from this chapter. Start with the warm-up, which is useful for checking any sort.</p>
+
+<figure class="lab" id="lab-write">
+  <figcaption><b>Interactive 5.12</b> Search and sort</figcaption>
+  <p class="fallback">This interactive needs JavaScript.</p>
+</figure>
+
+
+<h3>Practice problems</h3>
+
+<ol class="problems">
+<li><p>The sorted array is 3, 5, 8, 12, 23, 30, 35, 42, 47, 52, 65, 77, 81. Which elements does binary search look at when it searches for 65? And for 10?</p>
+<details><summary>Solution</summary><p>For 65: index 6 (35), then 9 (52), then 11 (77), then 10 (65). Found. For 10: index 6 (35), then 2 (8), then 4 (23), then 3 (12). After that <code>low</code> is 3 and <code>high</code> is 2, so it isn’t there.</p></details></li>
+
+<li><p>How many looks does binary search need, at most, for 1000 elements? For 1024?</p>
+<details><summary>Solution</summary><p>10 for 1000. After 9 looks without success, up to 1000 / 2⁹ ≈ 1.95 candidates may be left, so a tenth can be needed. For 1024 = 2¹⁰ elements it is 11: one half always keeps the larger share, 512, 256, down to 1, and that last one has to be looked at too.</p></details></li>
+
+<li><p>Bubble sort starts with 73, 42, 11, 58, 5. Write down the array after each pass.</p>
+<details><summary>Solution</summary><p>5, 73, 42, 11, 58. Then 5, 11, 73, 42, 58. Then 5, 11, 42, 73, 58. Then 5, 11, 42, 58, 73.</p></details></li>
+
+<li><p>Do the same for selection sort.</p>
+<details><summary>Solution</summary><p>5, 42, 11, 58, 73. Then 5, 11, 42, 58, 73. The last two passes find everything in place, and change nothing.</p></details></li>
+
+<li><p>And for insertion sort.</p>
+<details><summary>Solution</summary><p>42, 73, 11, 58, 5. Then 11, 42, 73, 58, 5. Then 11, 42, 58, 73, 5. Then 5, 11, 42, 58, 73.</p></details></li>
+
+<li><p>Show that insertion sort moves an element exactly once for each pair of elements that is in the wrong order at the start. (Such a pair is called an <i>inversion</i>.)</p>
+<details><summary>Solution</summary><p>A value moves one step to the right only when a smaller value from further back passes it. The pair was in the wrong order before, and is in the right order after that, forever. So every move removes exactly one inversion, and at the end there are none. An array in reverse order has <i>n</i>(<i>n</i> − 1)/2 inversions, the largest possible number.</p></details></li>
+
+<li><p>An array has 16 elements, and Shell’s original gaps are used. Which gaps are they? What is the last pass at which an element at an even index can move to an odd index?</p>
+<details><summary>Solution</summary><p>8, 4, 2, 1. With the gaps 8, 4 and 2, an element always moves by an even distance. So it can only change between even and odd in the last pass, with gap 1.</p></details></li>
+
+<li><p>In insertion sort, somebody changes <code>a[j] &gt; value</code> to <code>a[j] &gt;= value</code>. Does it still sort? What is lost?</p>
+<details><summary>Solution</summary><p>It still sorts. But a value now moves past elements that are equal to it, so the sort is no longer stable. It also does unnecessary work when there are many equal elements.</p></details></li>
+
+<li><p>An array contains a million numbers and is sorted except for three elements, which were changed at random. Which algorithm from this chapter would you use?</p>
+<details><summary>Solution</summary><p>Insertion sort. Nearly all elements are in place, so the inner loop stops at once for most of them. Each of the three can cause up to <i>n</i> moves, so the total is O(<i>n</i>).</p></details></li>
+
+<li><p>How could you use binary search to speed up insertion sort? Does its Big-O change?</p>
+<details><summary>Solution</summary><p>The part before <code>i</code> is sorted, so binary search can find the insertion point with O(log <i>n</i>) comparisons. But the elements still have to shift, which takes O(<i>n</i>) moves. The number of comparisons drops to O(<i>n</i> log <i>n</i>), while the total stays O(<i>n</i>²).</p></details></li>
+</ol>
+
+<nav class="next" aria-label="Chapters"><a href="chapter-04.html">Previous: Chapter 4, Recursion</a><a href="index.html">All chapters</a><a href="chapter-06.html">Next: Chapter 6, Recursive Sorting</a></nav>
+</section>
+
+</main>
+</div>
+
+<script src="js/java.js"></script>
+<script src="js/widgets.js"></script>
+<script src="js/memory.js"></script>
+<script src="js/labs.js"></script>
+<script src="js/chapter-05.js"></script>
+</body>
+</html>

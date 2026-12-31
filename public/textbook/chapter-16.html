@@ -1,0 +1,389 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chapter 16: Hashing</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;600&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&display=swap">
+<link rel="stylesheet" href="css/book.css">
+</head>
+<body>
+<a class="skip" href="#idea">Skip to the text</a>
+<header class="opener">
+  <nav class="top" aria-label="Book"><a href="index.html">Data Structures and Algorithm Analysis</a><span>An interactive textbook</span></nav>
+  <div class="openergrid">
+    <div>
+      <p class="chapno">Chapter 16</p>
+      <h1>Hashing</h1>
+      <p class="lead">Finding one entry among a billion takes a balanced tree about 30 steps. That is fast. But an array finds the element at an index in a single step. Can we have that for names, words and pictures too? We can, if we accept a little chaos.</p>
+    </div>
+    <div id="opener" class="curves chainart" role="img" aria-label="Five shapes fall from above, are scattered by a wide bar in the middle, and land in different places of a row of boxes."></div>
+  </div>
+</header>
+
+<div class="shell">
+<details id="menu" open>
+  <summary>In this chapter</summary>
+  <nav id="toc" aria-label="Sections of this chapter">
+    <a href="#idea"><b>16.1</b> The idea</a>
+    <a href="#functions"><b>16.2</b> Hash functions</a>
+    <a href="#collisions"><b>16.3</b> Collisions</a>
+    <a href="#closed"><b>16.4</b> Closed hashing</a>
+    <a href="#cluster"><b>16.5</b> Clustering</a>
+    <a href="#open"><b>16.6</b> Open hashing</a>
+    <a href="#load"><b>16.7</b> Load factor</a>
+    <a href="#modn"><b>16.8</b> Choosing N</a>
+    <a href="#compare"><b>16.9</b> Hash table or tree?</a>
+    <a href="#review"><b>16.10</b> Review and practice</a>
+  </nav>
+</details>
+
+<main>
+
+<!-- ================================================================== 16.1 -->
+<section id="idea">
+<h2><span>16.1</span> A magic function</h2>
+
+<p>Why is an array so fast? Because the computer doesn’t search. It calculates where the element is, and goes there. That works because the key is a number between 0 and <i>n</i> − 1. But most keys are not. A name is not an index.</p>
+<p>So let’s turn it into one. A <dfn>hash function</dfn> takes a key and calculates an index from it. The array in which the entries are stored is called a <dfn>hash table</dfn>. To store an entry, calculate its index and put it there. To find it again, calculate the same index and look there. No searching, no comparing with others.</p>
+<p>Here is a simple hash function to begin with. Each letter is worth its position in the alphabet, from A = 1 to Z = 26. We add them up, and the last digit of the sum is the index.</p>
+
+<figure class="lab" id="lab-idea">
+  <figcaption><b>Interactive 16.1</b> Where does it belong?</figcaption>
+  <p class="fallback">This interactive needs JavaScript.</p>
+</figure>
+
+<p>If every key had a place of its own, this would be O(1) for everything: adding, finding, removing. But you may have noticed already that this is too good to be true. Sooner or later, two different names want the same place.</p>
+
+<div class="check" id="q-idea">
+<p>Why does the table have to use exactly the same hash function for storing and for finding?</p>
+<ol>
+  <li data-why="Speed isn’t the problem.">Otherwise it would be too slow</li>
+  <li data-right data-why="The function is the only thing that knows where an entry is. The same key must always give the same index.">Otherwise it would look in the wrong place</li>
+  <li data-why="Using the same function doesn’t prevent that.">So that no two keys get the same index</li>
+</ol></div>
+</section>
+
+<!-- ================================================================== 16.2 -->
+<section id="functions">
+<h2><span>16.2</span> From any key to a number</h2>
+
+<p>A hash function usually works in two steps.</p>
+<dl class="rules">
+  <div><dt>Hash code</dt><dd>Turn the key into an integer, no matter how large. How this is done depends on the type of the key.</dd></div>
+  <div><dt>Compress</dt><dd>Bring this integer into the range from 0 to <i>N</i> − 1, where <i>N</i> is the size of the table. The simplest way is the remainder: <i>k</i> mod <i>N</i>.</dd></div>
+</dl>
+<p>For the first step, adding up the letters is a poor choice. “Listen” and “silent” get the same number, because the order doesn’t matter. Java does it better for its strings. Before it adds a letter, it multiplies everything so far by 31, so each position has a different weight.</p>
+
+<figure class="lab" id="lab-code">
+  <figcaption><b>Interactive 16.2</b> From text to a number</figcaption>
+  <p class="fallback">This interactive needs JavaScript.</p>
+</figure>
+
+<p>The number quickly gets too large for an <code>int</code> and overflows. That is fine. We don’t want a meaningful number, only one that always comes out the same. But it can be negative, and in Java, <code>-7 % 10</code> is −7, which isn’t an index. <code>Math.floorMod(-7, 10)</code> gives 3, as it should.</p>
+<p>What makes a hash function good? It should be fast, it should use the whole key, and it should <b>spread the keys evenly</b> over the table, as if they had been thrown there at random. “Hashing” once meant chopping and mixing, and that is the idea.</p>
+
+<figure class="lab" id="lab-spread">
+  <figcaption><b>Interactive 16.3</b> Four hash functions compared</figcaption>
+  <p class="fallback">This interactive needs JavaScript.</p>
+</figure>
+
+
+<div class="check" id="q-functions">
+<p>A program stores phone numbers and uses the first three digits as the hash code. What is wrong with that?</p>
+<ol>
+  <li data-why="Being fast isn’t enough.">Nothing, three digits are easy to calculate</li>
+  <li data-right data-why="The function ignores the part of the key that makes it different.">Many people in the same area share these digits, so they all end up in the same place</li>
+  <li data-why="Three digits never give a negative number.">The result can be negative</li>
+</ol></div>
+</section>
+
+<!-- ================================================================== 16.3 -->
+<section id="collisions">
+<h2><span>16.3</span> You can’t avoid collisions</h2>
+
+<p>When two different keys get the same index, it is called a <dfn>collision</dfn>. Can’t we just look for a function that never lets this happen? Only if we know all keys in advance. Otherwise, there are far more possible keys than places, so some of them have to share. And even if the table is almost empty, it happens surprisingly soon.</p>
+<p>You may know the story of the birthdays. How many people have to be in a room until it’s more likely than not that two of them have the same birthday? Think of the 365 days as places in a table and of the people as keys.</p>
+
+<figure class="lab" id="lab-birthday">
+  <figcaption><b>Interactive 16.4</b> How soon do two keys meet?</figcaption>
+  <p class="fallback">This interactive needs JavaScript.</p>
+</figure>
+
+<p>With 23 people, the chance is already above 50%. The reason is that what counts is the number of <i>pairs</i>, and 23 people form 253 pairs. As a rule of thumb, expect the first collision after about 1.2 · √<i>N</i> keys. In a table with a million places, that is after roughly 1,200 keys.</p>
+<p>So the question isn’t how to avoid collisions, but what to do with the second key. There are two answers. It goes to another place in the array, or the two of them share.</p>
+
+<div class="check" id="q-collisions">
+<p>A table has 10,000 places. After about how many keys should you expect the first collision?</p>
+<ol>
+  <li data-why="Then all places would have to be filled one by one without a single accident.">10,000</li>
+  <li data-why="Half full sounds plausible, but it happens much earlier.">5,000</li>
+  <li data-right data-why="1.2 · √10,000 = 120. The table is only about 1% full then.">120</li>
+</ol></div>
+</section>
+
+<!-- ================================================================== 16.4 -->
+<section id="closed">
+<h2><span>16.4</span> Take the next free place</h2>
+
+<p>The first solution: if the place is taken, go to the next one. If that is taken too, go on, until you find an empty place. After the last index, continue at 0. This is called <dfn>closed hashing</dfn> with <dfn>linear probing</dfn>. The hash value is not the final address anymore, but the place where you start to look.</p>
+
+<figure class="lab" id="lab-probe">
+  <figcaption><b>Interactive 16.5</b> Find an empty place</figcaption>
+  <p class="fallback">This interactive needs JavaScript.</p>
+</figure>
+
+<p>To find a key, walk the same way. Start at its index and go on until you find it. If you come to an empty place, you can stop, because if the key were in the table, it would be there.</p>
+
+<h3>The trouble with gaps</h3>
+<p>This last sentence causes a problem. What happens when we delete an entry?</p>
+
+<figure class="lab" id="lab-delete">
+  <figcaption><b>Interactive 16.6</b> The gap</figcaption>
+  <p class="fallback">This interactive needs JavaScript.</p>
+</figure>
+
+<p>An empty place in the middle breaks the chain, and everything behind it can’t be found anymore, although it is still there. So we have to leave a marker (often called a <i>tombstone</i>), which means: “Someone was here. Keep walking.” A new key may use this place again.</p>
+
+<figure class="lab" id="lab-closed">
+  <figcaption><b>Interactive 16.7</b> A hash table in Java</figcaption>
+  <p class="fallback">This interactive needs JavaScript.</p>
+</figure>
+
+
+<div class="check" id="q-closed">
+<p>The table has 10 places, the hash function is <i>k</i> mod 10, and the keys 14, 23, 34 and 5 are added in this order. Where does 5 end up?</p>
+<ol>
+  <li data-why="34 collided with 14 at index 4 and took index 5 already.">At index 5</li>
+  <li data-right data-why="14 is at 4, 23 at 3, and 34 had to move from 4 to 5. So 5 finds its place taken and moves on to 6.">At index 6</li>
+  <li data-why="Probing only goes forward, and 14 is there.">At index 4</li>
+</ol></div>
+</section>
+
+<!-- ================================================================== 16.5 -->
+<section id="cluster">
+<h2><span>16.5</span> Traffic jams</h2>
+
+<p>Look at a table with linear probing for a while, and you will see long rows of occupied places. They are called <dfn>clusters</dfn>, and they are a nuisance. Every key that hits any place of a cluster has to walk to its end and then makes it longer by one. So the bigger a cluster is, the faster it grows.</p>
+<p>It helps if the keys don’t all walk the same way. In <dfn>double hashing</dfn>, a second hash function decides how large the steps are. Two keys that meet in one place go on in different directions.</p>
+
+<figure class="lab" id="lab-cluster">
+  <figcaption><b>Interactive 16.8</b> A table fills up</figcaption>
+  <p class="fallback">This interactive needs JavaScript.</p>
+</figure>
+
+
+<div class="check" id="q-cluster">
+<p>A table with linear probing has a single cluster of 5 places, and 95 places are empty. What is the chance that the next key makes the cluster longer?</p>
+<ol>
+  <li data-why="That is the chance of hitting the cluster itself. There is one more way.">5%</li>
+  <li data-right data-why="Five places are in the cluster. A key that hits the empty place right behind it makes it longer, too.">6%</li>
+  <li data-why="That would be the chance for any single place.">1%</li>
+</ol></div>
+</section>
+
+<!-- ================================================================== 16.6 -->
+<section id="open">
+<h2><span>16.6</span> Sharing a place</h2>
+
+<p>The second solution: let several keys share one place. The array doesn’t contain the entries themselves, but linked lists. Everything with the same index goes into the same list. These lists are called <dfn>buckets</dfn> or chains, and the method is called <dfn>open hashing</dfn> or <dfn>separate chaining</dfn>.</p>
+
+<figure class="lab" id="lab-open">
+  <figcaption><b>Interactive 16.9</b> A table of lists</figcaption>
+  <p class="fallback">This interactive needs JavaScript.</p>
+</figure>
+
+<p>This is easier in many ways. There are no clusters, because keys with different indexes never get in each other’s way. The table is never full. And deleting is just removing a node from a list, as you know it from Chapter 2.</p>
+<p>The price is some extra memory for the nodes and references, and that the nodes are scattered in memory. Computers like to read things that lie next to each other, and closed hashing has the advantage there.</p>
+
+<details class="aside"><summary>A confusing pair of names</summary>
+<p>Closed hashing is also called <i>open addressing</i>, because the address of an entry isn’t fixed. So “open” can mean either of the two methods. When in doubt, say “linear probing” and “separate chaining”.</p>
+</details>
+
+<div class="check" id="q-open">
+<p>In a table with chaining, all keys happen to have the same index. How long does a search take?</p>
+<ol>
+  <li data-why="Calculating the index is O(1), but then a list with all keys is waiting.">Still O(1)</li>
+  <li data-why="This would be true if each bucket were a balanced tree. A linked list has to be searched from the front.">O(log <i>n</i>)</li>
+  <li data-right data-why="The table has turned into a single linked list. This is the worst case of hashing.">O(<i>n</i>)</li>
+</ol></div>
+</section>
+
+<!-- ================================================================== 16.7 -->
+<section id="load">
+<h2><span>16.7</span> How full is too full?</h2>
+
+<p>Everything depends on how full the table is. The <dfn>load factor</dfn> is the number of entries divided by the number of places. It is often written as α (alpha). With 75 entries in 100 places, α = 0.75.</p>
+<p>With chaining, α is the average length of a list. A search for a key that isn’t there has to look through one list, so it takes about α steps. With linear probing, it’s more dramatic.</p>
+
+<figure class="lab" id="lab-load">
+  <figcaption><b>Interactive 16.10</b> The price of a full table</figcaption>
+  <p class="fallback">This interactive needs JavaScript.</p>
+</figure>
+
+<p>As long as α stays below a fixed limit, the average number of steps does too, no matter if the table has a hundred entries or a hundred million. That is why we say that hashing takes <b>O(1) on average</b>.</p>
+<p>To keep α small, the table has to grow. When it gets too full, create a larger array, about twice the size. But you can’t just copy the entries. The index depends on <i>N</i>, so each key has to be hashed again. This is called <dfn>rehashing</dfn>.</p>
+
+<figure class="lab" id="lab-grow">
+  <figcaption><b>Interactive 16.11</b> The table moves</figcaption>
+  <p class="fallback">This interactive needs JavaScript.</p>
+</figure>
+
+<p>Rehashing takes O(<i>n</i>), but it happens rarely. It is the same calculation as for the growing arrays in Chapter 3: spread over all additions, the cost is O(1) each, amortized.</p>
+
+<div class="check" id="q-load">
+<p>A table with chaining has 1,000 places and 3,000 entries. How many entries does an unsuccessful search look at, on average?</p>
+<ol>
+  <li data-why="It only looks at a single list, not at half of the table.">1,500</li>
+  <li data-right data-why="The load factor is 3, and that is the average length of a list.">3</li>
+  <li data-why="You have divided the wrong way around.">0.33</li>
+</ol></div>
+</section>
+
+<!-- ================================================================== 16.8 -->
+<section id="modn">
+<h2><span>16.8</span> Beware of patterns</h2>
+
+<p>Real keys are rarely random. Prices end in 99, memory addresses are multiples of 8, and house numbers on one side of the street are all even. If such a pattern fits together with the size of the table, much of the table stays empty.</p>
+
+<figure class="lab" id="lab-prime">
+  <figcaption><b>Interactive 16.12</b> A pattern meets a table</figcaption>
+  <p class="fallback">This interactive needs JavaScript.</p>
+</figure>
+
+<p>Take keys that are all multiples of 10 and a table with 20 places. They can only land at 0 and 10. In general, if the keys are multiples of <i>d</i>, only every <i>g</i>-th place can be used, where <i>g</i> is the greatest common divisor of <i>d</i> and <i>N</i>. If <b><i>N</i> is a prime number</b>, <i>g</i> is 1, unless <i>d</i> is a multiple of <i>N</i> itself. So all places can be reached.</p>
+<p>Another method is called <dfn>MAD</dfn>, for “multiply, add, divide”. It mixes the keys before they are compressed:</p>
+<p class="eq"><i>h</i>(<i>k</i>) = ((<i>a</i> · <i>k</i> + <i>b</i>) mod <i>p</i>) mod <i>N</i></p>
+<p>Here <i>p</i> is a large prime number, larger than all keys, and <i>a</i> and <i>b</i> are fixed numbers. The step with <i>p</i> is important if <i>N</i> isn’t prime. You can see in the lab what happens without it. If you choose <i>a</i> and <i>b</i> at random when the program starts, nobody can predict where a key goes.</p>
+
+<details class="aside"><summary>An attack with bad luck</summary>
+<p>In 2011, security researchers showed that they could stop web servers with very small messages. They sent thousands of made-up names that all had the same hash value. The server put them into one bucket, and O(1) became O(<i>n</i>). Many programming languages have used a random ingredient in their hash functions since then. Java took another way: when a bucket gets long, it turns the list into a red-black tree. Then the worst case is only O(log <i>n</i>).</p>
+</details>
+
+<div class="check" id="q-modn">
+<p>All keys are multiples of 6. Which table size is the best?</p>
+<ol>
+  <li data-why="The greatest common divisor of 6 and 24 is 6, so only 4 of the 24 places can be used.">24</li>
+  <li data-why="The greatest common divisor is 3, so only 9 of the 27 places can be used.">27</li>
+  <li data-right data-why="23 is a prime number, and all places can be reached.">23</li>
+</ol></div>
+</section>
+
+<!-- ================================================================== 16.9 -->
+<section id="compare">
+<h2><span>16.9</span> Hash table or tree?</h2>
+
+<p>In Java, <code>HashSet</code> and <code>HashMap</code> are hash tables with chaining. You will use them all the time.</p>
+<pre class="java">
+HashMap&lt;String, Integer&gt; phone = new HashMap&lt;&gt;();
+phone.put("Maya", 5550123);
+int number = phone.get("Maya");             // O(1) on average
+boolean known = phone.containsKey("Omar");  // false
+</pre>
+<p>If you write a class whose objects are used as keys, it needs the methods <code>equals</code> and <code>hashCode</code>. They have to agree: two objects that are equal must have the same hash code. Otherwise, the table looks in the wrong bucket. And a key must not change while it is in the table, for the same reason.</p>
+<p>So is a hash table simply better than a search tree? For looking up a key, yes. But hashing scatters the keys on purpose, and so the order is lost.</p>
+<div class="scroll"><table class="num">
+<thead><tr><th class="name"></th><th>Hash table</th><th>Balanced tree</th></tr></thead>
+<tbody>
+<tr><td class="name">Add, find, remove</td><td><b>O(1)</b> on average, O(<i>n</i>) at worst</td><td>O(log <i>n</i>), always</td></tr>
+<tr><td class="name">Smallest or largest key</td><td>O(<i>n</i>)</td><td><b>O(log <i>n</i>)</b></td></tr>
+<tr><td class="name">The next larger key</td><td>O(<i>n</i>)</td><td><b>O(log <i>n</i>)</b></td></tr>
+<tr><td class="name">All keys in order</td><td>O(<i>n</i> log <i>n</i>), you have to sort</td><td><b>O(<i>n</i>)</b></td></tr>
+<tr><td class="name">All keys from <i>a</i> to <i>b</i></td><td>O(<i>n</i>)</td><td><b>O(log <i>n</i> + found)</b></td></tr>
+</tbody></table></div>
+
+<h3>Which one would you take?</h3>
+<p>This is the end of the book, and you have collected quite a toolbox. The art is to choose the right tool. Here are ten situations.</p>
+
+<figure class="lab" id="lab-choose">
+  <figcaption><b>Interactive 16.13</b> Choose a data structure</figcaption>
+  <p class="fallback">This interactive needs JavaScript.</p>
+</figure>
+
+
+<div class="check" id="q-compare">
+<p>A shop wants to show all products between 20 and 50 dollars, sorted by price. Which structure is the best?</p>
+<ol>
+  <li data-why="Neighboring prices are scattered all over the table, so you would have to look at everything.">A hash table with the price as the key</li>
+  <li data-right data-why="It goes down to 20 and then walks through the keys in order until 50.">A balanced search tree with the price as the key</li>
+  <li data-why="It only knows the smallest or largest one.">A heap</li>
+</ol></div>
+</section>
+
+<!-- ================================================================== 16.10 -->
+<section id="review">
+<h2><span>16.10</span> Review and practice</h2>
+
+
+<h3>The chapter in eight sentences</h3>
+<ul class="recap">
+  <li>A hash function calculates an index from the key, so that you don’t have to search.</li>
+  <li>A good hash function is fast, uses the whole key, and spreads the keys evenly.</li>
+  <li>Collisions can’t be avoided: with <i>N</i> places, expect the first one after about 1.2 · √<i>N</i> keys.</li>
+  <li>In closed hashing, a key that collides takes another place in the array, and deleted entries leave a marker.</li>
+  <li>Linear probing forms clusters, and double hashing avoids most of them.</li>
+  <li>In open hashing, each place has a list of all keys with this index.</li>
+  <li>If the load factor stays small, all operations are O(1) on average, so the table has to grow and rehash.</li>
+  <li>A prime table size protects against patterns in the keys, and if you need the keys in order, use a tree.</li>
+</ul>
+
+<h3>Write it yourself</h3>
+
+<figure class="lab" id="lab-write">
+  <figcaption><b>Interactive 16.14</b> Your own hash table</figcaption>
+  <p class="fallback">This interactive needs JavaScript.</p>
+</figure>
+
+
+<h3>Practice problems</h3>
+
+<ol class="problems">
+<li><p>The table has 7 places and uses <i>k</i> mod 7 with linear probing. Add 10, 24, 17, 6 and 13 in this order. Where does each key end up?</p>
+<details><summary>Solution</summary><p>10 mod 7 = 3, so index 3. 24 mod 7 = 3, so it moves to 4. 17 mod 7 = 3, so it moves to 5. 6 goes to 6. 13 mod 7 = 6, which is taken, so it wraps around to 0.</p></details></li>
+
+<li><p>The same keys go into a table with 7 places and chaining. What do the buckets look like?</p>
+<details><summary>Solution</summary><p>Bucket 3 contains 10, 24 and 17. Bucket 6 contains 6 and 13. All the others are empty.</p></details></li>
+
+<li><p>In the table from problem 1, how many places do you look at to find 13? And to find out that 20 isn’t there?</p>
+<details><summary>Solution</summary><p>For 13, two: index 6 and index 0. For 20 mod 7 = 6, three: index 6, index 0, and index 1, which is empty.</p></details></li>
+
+<li><p>The strings “Aa” and “BB” have the same hash code in Java. Check this. (The code of A is 65, of B 66, and of a 97.)</p>
+<details><summary>Solution</summary><p>65 · 31 + 97 = 2112, and 66 · 31 + 66 = 2112. This also means that “AaAa”, “AaBB”, “BBAa” and “BBBB” all have the same hash code.</p></details></li>
+
+<li><p>A table with linear probing contains 90 entries in 100 places. An unsuccessful search takes about ½ (1 + 1 / (1 − α)²) looks. How many are that? How many would it be after doubling the table?</p>
+<details><summary>Solution</summary><p>With α = 0.9, it is ½ (1 + 100) = 50.5. After doubling, α = 0.45, and it is ½ (1 + 3.3) = about 2.2.</p></details></li>
+
+<li><p>Why can’t you just copy the array into a larger one when the table grows?</p>
+<details><summary>Solution</summary><p>The index is calculated with the size of the table. With a new size, most keys belong to different places and wouldn’t be found anymore.</p></details></li>
+
+<li><p>Someone proposes <code>return 7;</code> as a hash function. Is it allowed? Is it a good idea?</p>
+<details><summary>Solution</summary><p>It is allowed, because the same key always gives the same index, and all operations still work correctly. But all keys collide, so everything takes O(<i>n</i>).</p></details></li>
+
+<li><p>Why is it dangerous to use an object as a key and then to change it?</p>
+<details><summary>Solution</summary><p>Its hash code changes. The table then looks in a different place, and the entry is lost, although it is still somewhere in the table.</p></details></li>
+
+<li><p>You have two lists with <i>n</i> names each and want to know which names are in both. How fast can you do it?</p>
+<details><summary>Solution</summary><p>Put the first list into a hash set, and then look up each name of the second. That is O(<i>n</i>) on average. Comparing every pair would be O(<i>n</i>²), and sorting both lists first is O(<i>n</i> log <i>n</i>).</p></details></li>
+
+<li><p>How would you count how often each word appears in a text?</p>
+<details><summary>Solution</summary><p>Use a hash table with the word as the key and the count as the value. For each word, look up its count, add 1, and store it again. This takes O(1) on average per word. If you want to print the words in alphabetical order, sort the keys at the end.</p></details></li>
+</ol>
+
+<h3>Where to go from here</h3>
+<p>You have reached the last page. You started with a loop and a stopwatch, and now you can balance trees, route packets, and find a key among millions in one step. Nearly every program you will ever use or write is built from the pieces in these sixteen chapters. When you meet a new problem, ask the questions we asked all along: what do I need to do often? What can I give up in return? And how does it grow?</p>
+
+<nav class="next" aria-label="Chapters"><a href="chapter-15.html">Previous: Chapter 15, Shortest Path</a><a href="index.html">All chapters</a></nav>
+</section>
+
+</main>
+</div>
+
+<script src="js/java.js"></script>
+<script src="js/widgets.js"></script>
+<script src="js/memory.js"></script>
+<script src="js/labs.js"></script>
+<script src="js/tree.js"></script>
+<script src="js/chapter-16.js"></script>
+</body>
+</html>

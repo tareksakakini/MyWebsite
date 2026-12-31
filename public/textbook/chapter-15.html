@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chapter 15: Shortest Path</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;600&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&display=swap">
+<link rel="stylesheet" href="css/book.css">
+</head>
+<body>
+<a class="skip" href="#goal">Skip to the text</a>
+<header class="opener">
+  <nav class="top" aria-label="Book"><a href="index.html">Data Structures and Algorithm Analysis</a><span>An interactive textbook</span></nav>
+  <div class="openergrid">
+    <div>
+      <p class="chapno">Chapter 15</p>
+      <h1>Shortest Path</h1>
+      <p class="lead">Every time you ask your phone for directions, it has to find the best way through a network of millions of roads. The algorithm behind it was invented in about twenty minutes, without pencil and paper, over a cup of coffee.</p>
+    </div>
+    <div id="opener" class="curves chainart" role="img" aria-label="Rings spread out from a dot on the left. A thick line leads through a network of dots to a second dot on the right."></div>
+  </div>
+</header>
+
+<div class="shell">
+<details id="menu" open>
+  <summary>In this chapter</summary>
+  <nav id="toc" aria-label="Sections of this chapter">
+    <a href="#goal"><b>15.1</b> The goal</a>
+    <a href="#relax"><b>15.2</b> Relaxing</a>
+    <a href="#dijkstra"><b>15.3</b> Dijkstra</a>
+    <a href="#paths"><b>15.4</b> The paths</a>
+    <a href="#code"><b>15.5</b> The code</a>
+    <a href="#why"><b>15.6</b> Why it works</a>
+    <a href="#map"><b>15.7</b> On a map</a>
+    <a href="#network"><b>15.8</b> In a network</a>
+    <a href="#review"><b>15.9</b> Review and practice</a>
+  </nav>
+</details>
+
+<main>
+
+<!-- ================================================================== 15.1 -->
+<section id="goal">
+<h2><span>15.1</span> The best tree isn’t the best way</h2>
+
+<p>In the last chapter, you connected all vertices as cheaply as possible. So if you want to go from one vertex to another, can’t you just follow the minimum spanning tree? You can, and you will arrive. But it may be a huge detour.</p>
+<p>The minimum spanning tree is drawn in green here. Compare the way along the tree with the best way there is.</p>
+
+<figure class="lab" id="lab-ways">
+  <figcaption><b>Interactive 15.1</b> The way along the tree</figcaption>
+  <p class="fallback">This interactive needs JavaScript.</p>
+</figure>
+
+<p>From B to D there is a direct edge with the weight 8. The tree doesn’t contain it, because B and D were already connected through other edges, and so the way along the tree has a length of 22. The tree is good for the person who <i>pays</i> for the roads. Now we look at the person who <i>drives</i> on them.</p>
+<div class="def">
+<p>The <dfn>distance</dfn> from <i>a</i> to <i>b</i> is the smallest total weight of any path from <i>a</i> to <i>b</i>. A path with this weight is called a <dfn>shortest path</dfn>.</p>
+</div>
+<p>The weights don’t have to be lengths. They can be minutes, prices, or the delay of a cable. “Short” always means that the sum is small. And the number of edges doesn’t matter: a path with five light edges can be shorter than a single heavy one.</p>
+<p>In Chapter 13, BFS found shortest paths, but only because all edges counted the same. With weights, we need something better.</p>
+
+<div class="check" id="q-goal">
+<p>The only edge between X and Y has the weight 10. Can the distance from X to Y be smaller than 10?</p>
+<ol>
+  <li data-right data-why="For example, over Z with the weights 3 and 4. In a road network, this happens when the direct road is a slow one.">Yes, if there is a detour with a smaller sum</li>
+  <li data-why="It has the fewest edges, but we compare sums of weights.">No, a direct edge is always the shortest</li>
+  <li data-why="Directions have nothing to do with it.">Only if the graph is directed</li>
+</ol></div>
+</section>
+
+<!-- ================================================================== 15.2 -->
+<section id="relax">
+<h2><span>15.2</span> One small improvement at a time</h2>
+
+<p>We pick a start vertex, and we want to know the distance to all others. This sounds like more work than asking for a single goal, but it is easier, because short distances help us to find longer ones.</p>
+<p>Begin with a table of the best distances known so far. The start has the distance 0. All others get ∞, infinity, which means “no way known yet”. Then we improve the table, one edge at a time.</p>
+<div class="def">
+<p>If you can reach <i>v</i> with the distance dist(<i>v</i>), and an edge of weight <i>x</i> leads from <i>v</i> to <i>w</i>, then you can reach <i>w</i> with dist(<i>v</i>) + <i>x</i>. If this is less than what the table says for <i>w</i>, update the table.</p>
+</div>
+<p>For example, if it takes 12 to get to <i>v</i>, and an edge of weight 6 leads on to <i>w</i>, you can get to <i>w</i> with 18. This step is called <dfn>relaxing</dfn> an edge. That is all we will ever do in this chapter.</p>
+
+<figure class="lab" id="lab-relax">
+  <figcaption><b>Interactive 15.2</b> Relax the edges</figcaption>
+  <p class="fallback">This interactive needs JavaScript.</p>
+</figure>
+
+<p>You will get the right distances in any order, as long as you go on until nothing improves. But the order makes a big difference for the amount of work. If you relax an edge too early, its start vertex may still get better later, and then you have to do it again.</p>
+
+<div class="check" id="q-relax">
+<p>The table says dist(P) = 7 and dist(Q) = 10. An edge of weight 4 connects P and Q. What happens when you relax it?</p>
+<ol>
+  <li data-why="7 + 4 = 11 is worse than 10. The table only ever gets better.">dist(Q) becomes 11</li>
+  <li data-right data-why="Over P, it would take 7 + 4 = 11 to get to Q, and we already know a way with 10. In the other direction, 10 + 4 is more than 7.">Nothing</li>
+  <li data-why="The way to P has to be added.">dist(Q) becomes 4</li>
+</ol></div>
+</section>
+
+<!-- ================================================================== 15.3 -->
+<section id="dijkstra">
+<h2><span>15.3</span> Dijkstra’s algorithm</h2>
+
+<p>So what is the best order? In 1956, Edsger Dijkstra was shopping in Amsterdam, got tired, and sat down in a café. Twenty minutes later he had the answer. You know him already from Chapter 3, where he turned infix into postfix. His rule is to relax the edges of a vertex only when its distance is final. And here is how he knows that it is:</p>
+<dl class="rules">
+  <div><dt>Start</dt><dd>The start has the distance 0, all other vertices ∞. No vertex is <i>known</i> yet.</dd></div>
+  <div><dt>Choose</dt><dd>Among the vertices that aren’t known, take the one with the smallest distance. From now on, it is known. Its distance will never change again.</dd></div>
+  <div><dt>Relax</dt><dd>Relax all edges from this vertex to its neighbors.</dd></div>
+  <div><dt>Repeat</dt><dd>Until all vertices are known.</dd></div>
+</dl>
+
+<figure class="lab" id="lab-dijkstra">
+  <figcaption><b>Interactive 15.3</b> Dijkstra’s algorithm by hand</figcaption>
+  <p class="fallback">This interactive needs JavaScript.</p>
+</figure>
+
+<p>Does this look familiar? It is almost the same as Prim’s algorithm. Both grow a tree from the start, and both always add the “closest” vertex. The difference is what “close” means. For Prim, it is the weight of a single edge, the distance to the <i>tree</i>. For Dijkstra, it is the whole way, the distance to the <i>start</i>.</p>
+
+<div class="check" id="q-dijkstra">
+<p>Which vertex becomes known second, right after the start?</p>
+<ol>
+  <li data-right data-why="After the first step, only the neighbors of the start have distances, and these are the weights of the edges. The smallest one wins.">The neighbor over the lightest edge of the start</li>
+  <li data-why="That would be Kruskal’s way of thinking. This edge could be far away.">The vertex with the lightest edge in the whole graph</li>
+  <li data-why="It has to be the one with the smallest distance.">Any neighbor of the start</li>
+</ol></div>
+</section>
+
+<!-- ================================================================== 15.4 -->
+<section id="paths">
+<h2><span>15.4</span> Where did we come from?</h2>
+
+<p>A distance is nice, but your phone should also show the way. We don’t have to store a whole path for each vertex. It is enough to remember the last step: each time a distance improves, we write down <i>from where</i>. To get the path, begin at the goal and follow these notes back to the start.</p>
+<p>Why is that enough? Because every piece of a shortest path is a shortest path too. If the best way from Alma to Carl leads through Berta, then the first part must be the best way from Alma to Berta. If there were a better one, you could use it and also improve the whole path.</p>
+<p>So all the shortest paths from one start share their beginnings, and together they form a tree. It is called the <dfn>shortest path tree</dfn>.</p>
+
+<figure class="lab" id="lab-tree">
+  <figcaption><b>Interactive 15.4</b> Two trees for two jobs</figcaption>
+  <p class="fallback">This interactive needs JavaScript.</p>
+</figure>
+
+<p>Click different vertices to see that the shortest path tree depends on the start. The minimum spanning tree doesn’t.</p>
+
+<div class="check" id="q-paths">
+<p>The notes say that E was reached from C, C from A, and D from E. What is the shortest path from A to D?</p>
+<ol>
+  <li data-why="D was reached from E, not directly from A.">A, D</li>
+  <li data-why="This is the order in which you find it. You still have to turn it around. (A stack would do that for you.)">D, E, C, A</li>
+  <li data-right data-why="From D back to E, back to C, back to A, and then in reverse.">A, C, E, D</li>
+</ol></div>
+</section>
+
+<!-- ================================================================== 15.5 -->
+<section id="code">
+<h2><span>15.5</span> Dijkstra’s algorithm in code</h2>
+
+<p>There are again two ways to find the closest vertex, just like for Prim’s algorithm. Either look through an array each time, or use a heap. With the heap, there will be old entries for vertices that have improved in the meantime. We leave them where they are and ignore them when they come out.</p>
+
+<figure class="lab" id="lab-code">
+  <figcaption><b>Interactive 15.5</b> Dijkstra’s algorithm, in two versions</figcaption>
+  <p class="fallback">This interactive needs JavaScript.</p>
+</figure>
+
+
+<details class="aside"><summary>Careful with infinity</summary>
+<p>The code uses 999 for infinity, which is fine for our small numbers. In a real program, you might want to use <code>Integer.MAX_VALUE</code>, the largest <code>int</code> there is. But if you add anything to it, it overflows and becomes a huge <i>negative</i> number, which looks like a wonderful distance. So first check that the distance isn’t infinite, or use a smaller number, such as one billion.</p>
+</details>
+<p>If the graph isn’t connected, nothing bad happens. The vertices that can’t be reached just keep the distance ∞. And the algorithm works for directed graphs too. You only relax the edges in the direction of the arrow.</p>
+<div class="scroll"><table class="num">
+<thead><tr><th class="name"></th><th>Time</th><th>Best for</th></tr></thead>
+<tbody>
+<tr><td class="name">With an array</td><td>O(<i>V</i>²)</td><td>dense graphs</td></tr>
+<tr><td class="name">With a heap and adjacency lists</td><td>O(<i>E</i> log <i>V</i>)</td><td>sparse graphs, such as road maps</td></tr>
+</tbody></table></div>
+<p>At a crossing, there are usually three or four roads, no matter how large the country is. So <i>E</i> is only a small multiple of <i>V</i>, and the heap wins by far.</p>
+
+<figure class="lab" id="lab-costs">
+  <figcaption><b>Interactive 15.6</b> Array or heap?</figcaption>
+  <p class="fallback">This interactive needs JavaScript.</p>
+</figure>
+
+
+<div class="check" id="q-code">
+<p>You only want to know the distance to a single goal. When can Dijkstra’s algorithm stop?</p>
+<ol>
+  <li data-why="A better one may still come. In the first example, D was reached with 4 and ended up with 3.">When the goal gets its first distance</li>
+  <li data-right data-why="From then on, its distance is final. The rest of the graph doesn’t matter.">When the goal becomes known</li>
+  <li data-why="That is right, but it would be a waste of time.">Only when all vertices are known</li>
+</ol></div>
+</section>
+
+<!-- ================================================================== 15.6 -->
+<section id="why">
+<h2><span>15.6</span> Why it works, and when it doesn’t</h2>
+
+<p>Dijkstra’s algorithm is greedy. It calls a distance final although it hasn’t seen the whole graph. How can it be so sure?</p>
+<p>Say that <i>v</i> is the vertex with the smallest distance among those that aren’t known. Could there be a shorter way to <i>v</i> that we haven’t noticed? It would have to leave the known part somewhere, through another vertex <i>u</i> that isn’t known. But <i>u</i> is at least as far away as <i>v</i> already, and from there, the way only gets longer. So it can’t be a shortcut.</p>
+<p>“From there, the way only gets longer.” This is the point where we need that <b>no weight is negative</b>. What happens if one is? Think of an edge where you earn money instead of paying.</p>
+
+<figure class="lab" id="lab-negative">
+  <figcaption><b>Interactive 15.7</b> A weight below zero</figcaption>
+  <p class="fallback">This interactive needs JavaScript.</p>
+</figure>
+
+<p>With a negative weight, a vertex can look far away and still be the key to a better way. When Dijkstra’s algorithm finds out, it is too late. And if the weights around a cycle add up to less than zero, there isn’t even a shortest path. You can go around once more and always be better.</p>
+
+<h3>Slow, but it never gives up</h3>
+<p>For graphs with negative weights, there is a simple alternative: relax <i>all</i> edges, and then do it again and again. It is called the <dfn>Bellman-Ford algorithm</dfn>. After the first round, all shortest paths with one edge are right. After the second, all with two edges. And a shortest path has at most <i>V</i> − 1 edges, so that many rounds are enough. If something still improves after that, there is a cycle below zero.</p>
+
+<figure class="lab" id="lab-bellman">
+  <figcaption><b>Interactive 15.8</b> The Bellman-Ford algorithm</figcaption>
+  <p class="fallback">This interactive needs JavaScript.</p>
+</figure>
+
+<p>It takes O(<i>V</i> · <i>E</i>), much more than Dijkstra’s algorithm. So it is only used when it has to be.</p>
+
+<div class="check" id="q-why">
+<p>Some weights in a graph are negative, but Dijkstra’s algorithm is so nice and fast. Can you add 100 to every weight, so that none is negative anymore, and then use it?</p>
+<ol>
+  <li data-why="A path with five edges gets longer by 500, a path with one edge only by 100.">Yes, all paths get longer by the same amount</li>
+  <li data-right data-why="Paths with many edges are punished more than paths with few. For minimum spanning trees it would be fine, because all of them have the same number of edges.">No, this changes which path is the shortest</li>
+  <li data-why="The problem is the same.">Only if the graph is directed</li>
+</ol></div>
+</section>
+
+<!-- ================================================================== 15.7 -->
+<section id="map">
+<h2><span>15.7</span> A wave on a map</h2>
+
+<p>You can think of Dijkstra’s algorithm as water that flows out from the start and reaches the near vertices first. On a map, you can really see it. Here each square is a vertex and is connected with the four squares next to it. It costs 1 to enter grass, 4 to enter a forest, and 9 to enter the mountains. Nobody can walk through a wall. Draw your own landscape and look for the way.</p>
+
+<figure class="lab" id="lab-map">
+  <figcaption><b>Interactive 15.9</b> Find the way</figcaption>
+  <p class="fallback">This interactive needs JavaScript.</p>
+</figure>
+
+<p>BFS doesn’t look at the terrain. It takes the way with the fewest squares, right across the mountains.</p>
+
+<h3>With a compass</h3>
+<p>Dijkstra’s algorithm searches in all directions, even in the wrong ones. It has no idea where the goal is. If you know the map, you can help. For each square, add an estimate of the distance that is still left, for example the number of rows and columns to the goal, and always choose the square with the smallest <i>sum</i>. Squares in the direction of the goal come first now. This is called <dfn>A*</dfn> (say “A star”).</p>
+<p>It is still guaranteed to find a shortest path, as long as the estimate is never too high. Route planners, robots and games use many more ideas like this one, but at the core of most of them you will find Dijkstra’s algorithm.</p>
+
+<div class="check" id="q-map">
+<p>What does A* do if the estimate is 0 for every vertex?</p>
+<ol>
+  <li data-why="It still searches, only without help.">It finds no path</li>
+  <li data-right data-why="The sum is just the distance from the start, and that is what Dijkstra’s algorithm uses to choose.">Exactly the same as Dijkstra’s algorithm</li>
+  <li data-why="DFS doesn’t look at distances at all.">The same as DFS</li>
+</ol></div>
+</section>
+
+<!-- ================================================================== 15.8 -->
+<section id="network">
+<h2><span>15.8</span> A network that heals itself</h2>
+
+<p>Every message you send through the internet is cut into packets, and they travel from router to router. In many networks, each router knows the map of the whole network with the delay of every link. It runs Dijkstra’s algorithm with itself as the start. From the result, it only keeps one thing for each goal: which neighbor is the first stop on the way. When a packet arrives, one look into this table is enough.</p>
+<p>If a cable breaks, the news spreads, everyone computes their distances again, and the packets take another way.</p>
+
+<figure class="lab" id="lab-net">
+  <figcaption><b>Interactive 15.10</b> Cut a cable</figcaption>
+  <p class="fallback">This interactive needs JavaScript.</p>
+</figure>
+
+<p>The best-known protocol that works this way is called OSPF, which stands for “open shortest path first”. It is used within the networks of companies and internet providers. (Between the providers, other rules apply. There, it’s also about contracts and money.)</p>
+<div class="scroll"><table class="text">
+<thead><tr><th>You want</th><th>Use</th><th>Time</th></tr></thead>
+<tbody>
+<tr><td>The fewest edges</td><td>BFS</td><td>O(<i>V</i> + <i>E</i>)</td></tr>
+<tr><td>The smallest sum, no negative weights</td><td>Dijkstra</td><td>O(<i>E</i> log <i>V</i>)</td></tr>
+<tr><td>The smallest sum, negative weights allowed</td><td>Bellman-Ford</td><td>O(<i>V</i> · <i>E</i>)</td></tr>
+<tr><td>The cheapest way to connect everything</td><td>Kruskal or Prim</td><td>O(<i>E</i> log <i>V</i>)</td></tr>
+</tbody></table></div>
+
+<div class="check" id="q-network">
+<p>You want to fly from Lisbon to Tokyo and change planes as rarely as possible. The price doesn’t matter. Which algorithm do you use?</p>
+<ol>
+  <li data-right data-why="You want the fewest edges, so all edges count the same, and the simplest tool is the right one.">BFS</li>
+  <li data-why="It would find the cheapest way, perhaps with five stops.">Dijkstra’s algorithm with the prices as weights</li>
+  <li data-why="It connects all airports. That is a different problem.">Prim’s algorithm</li>
+</ol></div>
+</section>
+
+<!-- ================================================================== 15.9 -->
+<section id="review">
+<h2><span>15.9</span> Review and practice</h2>
+
+
+<h3>The chapter in eight sentences</h3>
+<ul class="recap">
+  <li>The distance between two vertices is the smallest sum of weights on any path between them.</li>
+  <li>The way along a minimum spanning tree can be much longer than the shortest path.</li>
+  <li>Relaxing an edge means checking whether the way over it is better than what the table says.</li>
+  <li>Dijkstra’s algorithm always takes the closest vertex that isn’t known yet, makes it known, and relaxes its edges.</li>
+  <li>If each vertex remembers where its best distance came from, you can follow the shortest path back from the goal.</li>
+  <li>With an array it takes O(<i>V</i>²), and with a heap O(<i>E</i> log <i>V</i>).</li>
+  <li>It relies on weights that aren’t negative. Otherwise, use the slower Bellman-Ford algorithm.</li>
+  <li>A* also uses an estimate of the way that is left, and so it searches in the right direction first.</li>
+</ul>
+
+<h3>Write it yourself</h3>
+
+<figure class="lab" id="lab-write">
+  <figcaption><b>Interactive 15.11</b> Find the shortest way</figcaption>
+  <p class="fallback">This interactive needs JavaScript.</p>
+</figure>
+
+
+<h3>Practice problems</h3>
+
+<ol class="problems">
+<li><p>The edges are S-A 2, S-B 7, A-B 3, A-C 8, B-C 1 and C-T 4. Run Dijkstra’s algorithm from S. In which order do the vertices become known, and with which distances?</p>
+<details><summary>Solution</summary><p>S 0, A 2, B 5, C 6, T 10. B is first reached with 7 and improves to 2 + 3 = 5. C is first reached with 10 and improves to 5 + 1 = 6.</p></details></li>
+
+<li><p>What is the shortest path from S to T in this graph? How do you get it from the notes?</p>
+<details><summary>Solution</summary><p>T came from C, C from B, B from A and A from S. In reverse, that is S, A, B, C, T.</p></details></li>
+
+<li><p>Why does Dijkstra’s algorithm never have to go back to a vertex that is known?</p>
+<details><summary>Solution</summary><p>It had the smallest distance of all vertices that weren’t known. Any other way to it would lead through one of these first, and they were at least as far away. Without negative weights, the rest of the way can’t make up for that.</p></details></li>
+
+<li><p>All edges have the weight 1. What does Dijkstra’s algorithm do then? Which algorithm should you use?</p>
+<details><summary>Solution</summary><p>It visits the vertices in rings, exactly as BFS does. BFS finds the same distances without a heap, in O(<i>V</i> + <i>E</i>).</p></details></li>
+
+<li><p>Every weight is multiplied by 3. Do the shortest paths change? What if you add 3 to every weight?</p>
+<details><summary>Solution</summary><p>Multiplying changes nothing, since each sum just becomes three times as large. Adding can change them, because paths with more edges get longer by more. For example, with the paths 1 + 1 + 1 and 4, the first one wins. After adding 3, it is 12 against 7.</p></details></li>
+
+<li><p>You want to know the distance from <i>every</i> house in town to the nearest fire station. There are five stations. Do you have to run the algorithm five times?</p>
+<details><summary>Solution</summary><p>No. Give all five stations the distance 0 at the start and run it once. Or add a new vertex that is connected to each station by an edge of weight 0, and start there. (The roads must go both ways, otherwise you have to turn the arrows around first.)</p></details></li>
+
+<li><p>The heap version may add several entries for the same vertex. How many entries are there at most in total?</p>
+<details><summary>Solution</summary><p>At most one for each time an edge is relaxed. In an undirected graph, each edge is seen from both ends, so there are at most 2<i>E</i> of them, plus one for the start. That is why the time has a factor <i>E</i> in it.</p></details></li>
+
+<li><p>A graph has a million vertices, and each has four edges. Compare <i>V</i>² with <i>E</i> log₂ <i>V</i>.</p>
+<details><summary>Solution</summary><p><i>V</i>² is 10<sup>12</sup>. <i>E</i> is about 2 million, and log₂ of a million is about 20, so the other product is about 40 million. The heap version does about 25,000 times less work.</p></details></li>
+
+<li><p>You want to find the path where the <i>product</i> of the weights is as small as possible, and all weights are at least 1. Can you still use Dijkstra’s algorithm?</p>
+<details><summary>Solution</summary><p>Yes. Start with 1 and multiply instead of adding. The argument stays the same, because multiplying by at least 1 never makes anything smaller. Another way is to use the logarithms of the weights and add them.</p></details></li>
+
+<li><p>Is a shortest path tree also a spanning tree? Is it a minimum spanning tree?</p>
+<details><summary>Solution</summary><p>In a connected graph, it contains all vertices and has no cycle, so it is a spanning tree. But often not a minimum one. In a triangle with the weights 2, 2 and 3, the shortest path tree from one end of the heaviest edge uses the edge of weight 3, and the minimum spanning tree doesn’t.</p></details></li>
+</ol>
+
+<nav class="next" aria-label="Chapters"><a href="chapter-14.html">Previous: Chapter 14, Minimum Spanning Trees</a><a href="index.html">All chapters</a><a href="chapter-16.html">Next: Chapter 16, Hashing</a></nav>
+</section>
+
+</main>
+</div>
+
+<script src="js/java.js"></script>
+<script src="js/widgets.js"></script>
+<script src="js/memory.js"></script>
+<script src="js/labs.js"></script>
+<script src="js/tree.js"></script>
+<script src="js/graph.js"></script>
+<script src="js/chapter-15.js"></script>
+</body>
+</html>

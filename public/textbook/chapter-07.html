@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chapter 7: Non-Comparative Sorting</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;600&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&display=swap">
+<link rel="stylesheet" href="css/book.css">
+</head>
+<body>
+<a class="skip" href="#dictionaries">Skip to the text</a>
+<header class="opener">
+  <nav class="top" aria-label="Book"><a href="index.html">Data Structures and Algorithm Analysis</a><span>An interactive textbook</span></nav>
+  <div class="openergrid">
+    <div>
+      <p class="chapno">Chapter 7</p>
+      <h1>Non-Comparative Sorting</h1>
+      <p class="lead">No sort that compares elements can beat O(<i>n</i> log <i>n</i>). So let’s stop comparing. If you look at what a key <i>is</i> instead of how it compares with others, you can put every element straight where it belongs. That is how a mountain of punched cards was sorted in 1890.</p>
+    </div>
+    <div id="opener" class="curves chainart" role="img" aria-label="Small dots fall into a row of five open buckets, and three of the buckets already hold some."></div>
+  </div>
+</header>
+
+<div class="shell">
+<details id="menu" open>
+  <summary>In this chapter</summary>
+  <nav id="toc" aria-label="Sections of this chapter">
+    <a href="#dictionaries"><b>7.1</b> Keys and values</a>
+    <a href="#buckets"><b>7.2</b> A bucket per key</a>
+    <a href="#ranges"><b>7.3</b> A bucket for a range</a>
+    <a href="#counting"><b>7.4</b> Counting sort</a>
+    <a href="#census"><b>7.5</b> Digit by digit</a>
+    <a href="#radix"><b>7.6</b> Radix sort</a>
+    <a href="#digits"><b>7.7</b> Choosing the digits</a>
+    <a href="#compare"><b>7.8</b> Which one?</a>
+    <a href="#review"><b>7.9</b> Review and practice</a>
+  </nav>
+</details>
+
+<main>
+
+<!-- ================================================================== 7.1 -->
+<section id="dictionaries">
+<h2><span>7.1</span> Keys and values</h2>
+
+<p>Until now, we have sorted plain numbers. In real programs, the number is usually only a part of something bigger: the date of a photo, the price of a product, the ID of a student. The part that we sort or search by is called the <dfn>key</dfn>. What belongs to it is called the <dfn>value</dfn>.</p>
+<p>A collection in which values are stored and found by their keys is called a <dfn>dictionary</dfn>. The name fits. In a printed dictionary, the word is the key, and its explanation is the value. You will also see the names <i>map</i>, <i>symbol table</i> and <i>associative array</i>.</p>
+<p>An array is a very simple dictionary, too. Its keys are the indexes 0, 1, 2, and so on. But in a dictionary, anything can be a key: a name, a phone number, even a picture.</p>
+<dl class="rules">
+  <div><dt><code>put(key, value)</code></dt><dd>Stores the value under the key. If the key is there already, its value is replaced.</dd></div>
+  <div><dt><code>get(key)</code></dt><dd>Returns the value that belongs to the key.</dd></div>
+  <div><dt><code>remove(key)</code></dt><dd>Takes the key and its value out.</dd></div>
+</dl>
+<p>Like the stack, this is an abstract data type. It says what the operations do, not how. With what we know so far, there are three obvious ways to build it. Store some phone extensions and look them up, and watch how many steps each way takes.</p>
+
+<figure class="lab" id="lab-dict">
+  <figcaption><b>Interactive 7.1</b> One dictionary, three ways to store it</figcaption>
+  <p class="fallback">This interactive needs JavaScript.</p>
+</figure>
+
+<div class="scroll"><table class="num roomy">
+<thead><tr><th class="name"></th><th>Unsorted array or list</th><th>Sorted array</th></tr></thead>
+<tbody>
+<tr><td class="name">Find a key</td><td>O(<i>n</i>)</td><td><b>O(log <i>n</i>)</b></td></tr>
+<tr><td class="name">Add a new key without checking for duplicates</td><td><b>O(1)</b></td><td>O(<i>n</i>)</td></tr>
+<tr><td class="name">Add a new key after checking for duplicates</td><td>O(<i>n</i>)</td><td>O(<i>n</i>)</td></tr>
+</tbody></table></div>
+<p>So you can have fast lookups or fast additions, but not both. That isn’t satisfying, and it will drive much of the rest of this book. Trees give us both in O(log <i>n</i>) (Chapters 9 and 10), and hashing gives us both in O(1) on average (Chapter 16).</p>
+
+<details class="aside"><summary>Is a database a dictionary?</summary>
+<p>Not quite. A dictionary has one key, and each key leads to one value. In a database table, you can search by many things, such as the name, the age or the city, and one search can return many rows. But inside, databases use structures like the ones in this book to make such searches fast.</p>
+</details>
+
+<div class="check" id="q-dictionaries">
+<p>A program loads a million words once, and then looks up words all day long. Which of the three ways fits best?</p>
+<ol>
+  <li data-why="Loading is quick, but every single lookup takes O(n).">An unsorted list</li>
+  <li data-right data-why="Sorting once is worth it, because every lookup is then a binary search with about 20 steps.">A sorted array</li>
+  <li data-why="20 steps against half a million makes a big difference.">It makes no difference</li>
+</ol></div>
+</section>
+
+<!-- ================================================================== 7.2 -->
+<section id="buckets">
+<h2><span>7.2</span> One bucket for every key</h2>
+
+<p>Imagine you have to sort a stack of 500 test papers by their score, from 0 to 10. You wouldn’t compare papers with each other. You would make eleven piles on the floor, drop each paper on the pile for its score, and pick up the piles in order.</p>
+<p>This is <dfn>bucket sort</dfn>. It has two phases:</p>
+<dl class="rules">
+  <div><dt>Scatter</dt><dd>Go through the array and put each element into the bucket for its key.</dd></div>
+  <div><dt>Gather</dt><dd>Go through the buckets in order, and put their elements back into the array.</dd></div>
+</dl>
+
+<figure class="lab" id="lab-buckets">
+  <figcaption><b>Interactive 7.2</b> Scatter and gather</figcaption>
+  <p class="fallback">This interactive needs JavaScript.</p>
+</figure>
+
+<p>No two elements are ever compared. The key itself says where the element goes, just like an index does.</p>
+<p>Each bucket is a queue. That matters. The elements come out in the same order in which they went in, so equal keys keep their order. <b>Bucket sort is stable</b>, and later in this chapter we will depend on it.</p>
+
+<figure class="lab" id="lab-bucketcode">
+  <figcaption><b>Interactive 7.3</b> Bucket sort as a program</figcaption>
+  <p class="fallback">This interactive needs JavaScript.</p>
+</figure>
+
+<p>Count the work. Creating the buckets takes <i>b</i> steps, where <i>b</i> is the number of buckets. Scattering takes <i>n</i> steps. Gathering visits all <i>b</i> buckets and moves <i>n</i> elements. Together that is <b>O(<i>n</i> + <i>b</i>)</b>. If there aren’t more buckets than elements, this is simply O(<i>n</i>). We have beaten O(<i>n</i> log <i>n</i>)!</p>
+
+<div class="check" id="q-buckets">
+<p>Why doesn’t bucket sort contradict the rule that no sort can be faster than O(<i>n</i> log <i>n</i>)?</p>
+<ol>
+  <li data-right data-why="Bucket sort gets its information from the keys directly, so the argument about comparisons doesn’t apply.">The rule is only about sorts that compare elements with each other</li>
+  <li data-why="It does, but merge sort uses more memory as well and still can’t beat the rule.">Because it uses more memory</li>
+  <li data-why="It works for arrays of any size. What has to be small is the range of the keys.">Because it only works for small arrays</li>
+</ol></div>
+</section>
+
+<!-- ================================================================== 7.3 -->
+<section id="ranges">
+<h2><span>7.3</span> When there are too many keys</h2>
+
+<p>One bucket per key is fine for test scores. But an <code>int</code> has about 4.3 billion possible values. Nobody wants to create 4.3 billion queues to sort a hundred numbers.</p>
+<p>The way out: let each bucket take a whole <i>range</i> of keys. With keys from 0 to 99 and ten buckets, the first bucket takes 0 to 9, the next one 10 to 19, and so on. Now the elements in a bucket are not in order. So there is an extra phase: sort each bucket, and then gather. The buckets are small, so insertion sort does this well.</p>
+
+<figure class="lab" id="lab-ranges">
+  <figcaption><b>Interactive 7.4</b> Choose the number of buckets</figcaption>
+  <p class="fallback">This interactive needs JavaScript.</p>
+</figure>
+
+<p>With <i>b</i> buckets and evenly spread keys, each bucket gets about <i>n</i>/<i>b</i> elements. Insertion sort needs about (<i>n</i>/<i>b</i>)² steps for one bucket, so all <i>b</i> of them take <i>n</i>²/<i>b</i> steps. In total:</p>
+<p class="eq">O(<i>n</i> + <i>n</i>²/<i>b</i> + <i>b</i>)</p>
+
+<figure class="lab" id="lab-cost">
+  <figcaption><b>Interactive 7.5</b> Too few, too many, or just right</figcaption>
+  <p class="fallback">This interactive needs JavaScript.</p>
+</figure>
+
+<p>With as many buckets as elements, <i>n</i>²/<i>b</i> is just <i>n</i>, and the whole sort is O(<i>n</i>) on average. But this only works if the keys are spread evenly. If nearly all of them land in the same bucket, we are left with an insertion sort of the whole array, and the worst case is O(<i>n</i>²).</p>
+
+<div class="check" id="q-ranges">
+<p>You sort incomes with 1,000 buckets of equal width, from 0 to 10 billion dollars. What goes wrong?</p>
+<ol>
+  <li data-why="1,000 buckets are cheap.">There are too many buckets</li>
+  <li data-right data-why="Its range is 0 to 10 million. The keys are not spread evenly, so this is hardly better than sorting without buckets.">Almost everyone lands in the first bucket</li>
+  <li data-why="Large keys are no problem when each bucket takes a range.">Bucket sort can’t handle such large keys</li>
+</ol></div>
+</section>
+
+<!-- ================================================================== 7.4 -->
+<section id="counting">
+<h2><span>7.4</span> Just count</h2>
+
+<p>Look again at the case with one bucket per key. If the elements are nothing but numbers, all elements in a bucket are the same. Then why keep them? It is enough to <i>count</i> them. This is <dfn>counting sort</dfn>.</p>
+<p>If the counts are 2 zeros, 0 ones and 3 twos, the sorted array must be 0 0 2 2 2.</p>
+<p>When the elements are more than just a number, we have to move the real elements. The counts help here as well. They tell us in advance where each group begins: the zeros at index 0, the twos at index 2. So every element can be copied directly to its final place, without any queues.</p>
+
+<figure class="lab" id="lab-counting">
+  <figcaption><b>Interactive 7.6</b> Counting sort, in two versions</figcaption>
+  <p class="fallback">This interactive needs JavaScript.</p>
+</figure>
+
+<p>The second version is stable, because it goes through the array from the front, and equal keys are placed one behind the other. It needs an array for the counts and one for the result, so O(<i>n</i> + <i>b</i>) space, but there are no queue objects and no links. In practice this is the fastest way to do a bucket sort.</p>
+
+<h3>More members of the family</h3>
+<dl class="rules">
+  <div><dt>Proxmap sort</dt><dd>Like bucket sort with ranges, but each element is put into its correct position within the bucket right away.</dd></div>
+  <div><dt>Postman’s sort</dt><dd>Sorts by one part of the key after the other, like mail that is sorted by country, then by city, then by street.</dd></div>
+  <div><dt>Shuffle sort</dt><dd>Distributes the elements over buckets and sorts each bucket in the same way. With two buckets, it is practically quick sort. The pivot is the border between them.</dd></div>
+</dl>
+
+<div class="check" id="q-counting">
+<p>The keys are 3, 1, 3, 0, 1, 3. In the stable version, where does the first 3 go?</p>
+<ol>
+  <li data-why="That is where the zeros begin.">Index 0</li>
+  <li data-why="There are one 0 and two 1s before the threes, so index 2 still belongs to the ones.">Index 2</li>
+  <li data-right data-why="One 0 and two 1s come first and fill the indexes 0, 1 and 2.">Index 3</li>
+</ol></div>
+</section>
+
+<!-- ================================================================== 7.5 -->
+<section id="census">
+<h2><span>7.5</span> A trick from 1890</h2>
+
+<p>The constitution of the United States demands that the population is counted every ten years. In 1880 there were 50 million people, and everything was counted by hand. It took about eight years. The country kept growing, so there was good reason to fear that the next census wouldn’t be finished before the one after it had to start.</p>
+<p>Herman Hollerith, an engineer, had the answer. The data of each person was punched as holes into a card, and an electric machine read the cards. It counted them, and it also helped to sort them. The first totals of the 1890 census were ready within months. Hollerith’s company later became a part of IBM.</p>
+<p>A machine like that has only a few boxes to sort into, about one for each digit. How do you sort cards by a number with <i>several</i> digits when you can only sort by one digit at a time?</p>
+<p>Sort them more than once, with one pass per digit. That leaves a question which isn’t easy at all: with which digit should you begin? Try it.</p>
+
+<figure class="lab" id="lab-order">
+  <figcaption><b>Interactive 7.7</b> Which digit first?</figcaption>
+  <p class="fallback">This interactive needs JavaScript.</p>
+</figure>
+
+<p>Most people begin with the leftmost digit, because it is the most important. But each pass sorts the whole deck again, and it doesn’t know anything about the passes before. So the <i>last</i> pass has the final word, and it has to be the most important digit.</p>
+<p>And when two numbers have the same digit in the last pass? Then the earlier passes decide, because bucket sort is stable. It keeps the order that was there before. Turn stability off above, and see the whole thing fall apart.</p>
+
+<div class="check" id="q-census">
+<p>You sort dates by day, month and year with three passes of a stable sort. In which order?</p>
+<ol>
+  <li data-why="The last pass has the final word. This would leave the dates sorted by day first.">Year, month, day</li>
+  <li data-right data-why="The most important part comes last. Within a year, the months are in order from the pass before, and within a month, the days.">Day, month, year</li>
+  <li data-why="Try it with the lab above. Only one order works.">The order doesn’t matter</li>
+</ol></div>
+</section>
+
+<!-- ================================================================== 7.6 -->
+<section id="radix">
+<h2><span>7.6</span> Radix sort</h2>
+
+<p>This method is called <dfn>radix sort</dfn>. <i>Radix</i> is another word for the base of a number system, such as 10 for decimal numbers. Because it starts at the right end, it is also called LSD radix sort, for <i>least significant digit</i>.</p>
+<dl class="rules">
+  <div><dt>1. Sort by the last digit</dt><dd>Use a stable bucket sort with one bucket per possible digit.</dd></div>
+  <div><dt>2. Sort by the digit to its left</dt><dd>Take the elements in the order in which the first pass left them.</dd></div>
+  <div><dt>3. Go on until all digits are done</dt><dd>Shorter numbers count as having zeros in front, so 7 is 007.</dd></div>
+</dl>
+<p>To get a digit, divide and take the remainder. The tens digit of 754 is <code>754 / 10 % 10</code>, that is 75 % 10, which is 5.</p>
+
+<figure class="lab" id="lab-radix">
+  <figcaption><b>Interactive 7.8</b> Radix sort as a program</figcaption>
+  <p class="fallback">This interactive needs JavaScript.</p>
+</figure>
+
+<p>Why does it work? After the first pass, the elements are in order by their last digit. After the second pass, they are in order by their last <i>two</i> digits. The second pass sorts by the tens digit, and among equal tens digits the order of the ones digit survives. In the same way, each pass adds one more digit, and after the last one the numbers are in order completely.</p>
+
+<div class="check" id="q-radix">
+<p>The numbers are 54, 21, 75, 34, 51. What do they look like after the first pass?</p>
+<ol>
+  <li data-right data-why="They are ordered by the last digit only. 21 was before 51, and 54 before 34, and so they stay.">21, 51, 54, 34, 75</li>
+  <li data-why="That is the final result. It takes two passes.">21, 34, 51, 54, 75</li>
+  <li data-why="34 and 54 have the same last digit. The sort is stable, so 54 stays in front.">21, 51, 34, 54, 75</li>
+</ol></div>
+</section>
+
+<!-- ================================================================== 7.7 -->
+<section id="digits">
+<h2><span>7.7</span> What is a digit?</h2>
+
+<p>With keys of <i>k</i> digits, there are <i>k</i> passes, and each takes <i>n</i> + <i>b</i> steps. So radix sort is <b>O(<i>k</i> (<i>n</i> + <i>b</i>))</b>. The number of buckets <i>b</i> is usually small, and then people simply write O(<i>k</i> <i>n</i>).</p>
+<p>For fixed <i>k</i> that is linear. The size of <i>k</i> still matters: for phone numbers with ten digits, radix sort goes over the array ten times. And if all <i>n</i> keys are different, then <i>k</i> must be at least about log <i>n</i>. Otherwise there wouldn’t be enough different keys. So it isn’t magic.</p>
+<p>But we are free to choose what a digit is. A computer stores numbers in binary, so it is natural to take a group of bits. A 32-bit number has 32 digits of one bit with 2 buckets, or 4 digits of eight bits with 256 buckets. More bits per digit mean fewer passes but more buckets.</p>
+
+<figure class="lab" id="lab-digits">
+  <figcaption><b>Interactive 7.9</b> How many bits per digit?</figcaption>
+  <p class="fallback">This interactive needs JavaScript.</p>
+</figure>
+
+
+<div class="check" id="q-digits">
+<p>You sort 100 numbers of 32 bits with two digits of 16 bits each. Why is this a poor choice?</p>
+<ol>
+  <li data-why="Fewer passes are good. One pass would be even worse here.">Two passes are too many</li>
+  <li data-right data-why="The b in O(k (n + b)) dominates. With so few elements, smaller digits are better.">Each pass goes through 65,536 buckets to sort 100 numbers</li>
+  <li data-why="Any base works.">Radix sort only works with decimal digits</li>
+</ol></div>
+</section>
+
+<!-- ================================================================== 7.8 -->
+<section id="compare">
+<h2><span>7.8</span> When should you use them?</h2>
+
+<div class="scroll"><table class="num roomy">
+<thead><tr><th class="name"></th><th>Bucket (one per key)</th><th>Bucket (ranges)</th><th>Radix</th><th>Merge</th></tr></thead>
+<tbody>
+<tr><td class="name">Average time</td><td>O(<i>n</i> + <i>b</i>)</td><td>O(<i>n</i> + <i>n</i>²/<i>b</i> + <i>b</i>)</td><td>O(<i>k</i> (<i>n</i> + <i>b</i>))</td><td>O(<i>n</i> log <i>n</i>)</td></tr>
+<tr><td class="name">Worst case</td><td>O(<i>n</i> + <i>b</i>)</td><td>O(<i>n</i>²)</td><td>O(<i>k</i> (<i>n</i> + <i>b</i>))</td><td>O(<i>n</i> log <i>n</i>)</td></tr>
+<tr><td class="name">Extra memory</td><td>O(<i>n</i> + <i>b</i>)</td><td>O(<i>n</i> + <i>b</i>)</td><td>O(<i>n</i> + <i>b</i>)</td><td>O(<i>n</i>)</td></tr>
+<tr><td class="name">Stable</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td></tr>
+<tr><td class="name">Works for</td><td>small whole numbers</td><td>evenly spread keys</td><td>keys made of digits</td><td><b>anything you can compare</b></td></tr>
+</tbody></table></div>
+<p>The last row is the catch. A sort that compares works for everything that has an order. The sorts in this chapter need to know what the keys look like. When you sort millions of whole numbers, IDs or short codes of the same length, they are hard to beat.</p>
+
+<figure class="lab" id="lab-race">
+  <figcaption><b>Interactive 7.10</b> Radix sort against merge sort</figcaption>
+  <p class="fallback">This interactive needs JavaScript.</p>
+</figure>
+
+
+<div class="check" id="q-compare">
+<p>You have to sort 5 million people by their age in years. What is the best choice?</p>
+<ol>
+  <li data-why="It works, but it goes over the data about 22 times.">Merge sort</li>
+  <li data-right data-why="There are only about 120 possible ages, so it takes two passes over the data and 120 counters.">Counting sort</li>
+  <li data-why="There are only about 120 different keys, so millions of buckets would stay empty.">Bucket sort with a bucket for every person</li>
+</ol></div>
+</section>
+
+<!-- ================================================================== 7.9 -->
+<section id="review">
+<h2><span>7.9</span> Review and practice</h2>
+
+
+<h3>The chapter in eight sentences</h3>
+<ul class="recap">
+  <li>A dictionary stores values by their keys, and sorting usually means sorting by a key.</li>
+  <li>Arrays and lists make either finding or adding fast, but not both.</li>
+  <li>Bucket sort scatters the elements into buckets by their key and gathers them in order, without comparing.</li>
+  <li>With one bucket per key it is O(<i>n</i> + <i>b</i>), and stable if the buckets are queues.</li>
+  <li>If a bucket takes a range of keys, each bucket has to be sorted, and uneven keys make it slow.</li>
+  <li>Counting sort replaces the buckets by counters.</li>
+  <li>Radix sort does one stable pass per digit, starting with the least important digit.</li>
+  <li>It takes O(<i>k</i> (<i>n</i> + <i>b</i>)), and you can choose the size of a digit.</li>
+</ul>
+
+<h3>Write it yourself</h3>
+
+<figure class="lab" id="lab-write">
+  <figcaption><b>Interactive 7.11</b> Digits, counts and passes</figcaption>
+  <p class="fallback">This interactive needs JavaScript.</p>
+</figure>
+
+
+<h3>Practice problems</h3>
+
+<ol class="problems">
+<li><p>Sort 4, 1, 5, 4, 2, 9, 1, 6, 2, 7 with one bucket per key. Write down the content of each bucket.</p>
+<details><summary>Solution</summary><p>1: 1 1. 2: 2 2. 4: 4 4. 5: 5. 6: 6. 7: 7. 9: 9. The buckets 0, 3 and 8 stay empty. Gathered: 1 1 2 2 4 4 5 6 7 9.</p></details></li>
+
+<li><p>Sort 4, 1, 19, 10, 12, 3, 2, 6, 8, 7, 11, 15 with four buckets for the ranges 0–4, 5–9, 10–14 and 15–19. What is in the buckets before and after sorting them?</p>
+<details><summary>Solution</summary><p>Before: 4 1 3 2, then 6 8 7, then 10 12 11, then 19 15. After: 1 2 3 4, then 6 7 8, then 10 11 12, then 15 19.</p></details></li>
+
+<li><p>Do a radix sort of 279, 916, 530, 209, 101, 042, 404, 451. Write down the order after each pass.</p>
+<details><summary>Solution</summary><p>Ones: 530, 101, 451, 042, 404, 916, 279, 209. Tens: 101, 404, 209, 916, 530, 042, 451, 279. Hundreds: 042, 101, 209, 279, 404, 451, 530, 916.</p></details></li>
+
+<li><p>Which Java expression gives the hundreds digit of <code>x</code>? And the digit at any place, if <code>place</code> is 1, 10, 100 and so on?</p>
+<details><summary>Solution</summary><p><code>x / 100 % 10</code>, and in general <code>x / place % 10</code>.</p></details></li>
+
+<li><p>How many buckets and how many passes does radix sort need for lowercase words with exactly 5 letters?</p>
+<details><summary>Solution</summary><p>26 buckets, one per letter, and 5 passes, starting with the last letter.</p></details></li>
+
+<li><p>Words can have different lengths. How can radix sort handle “to”, “tea” and “team”?</p>
+<details><summary>Solution</summary><p>Treat a missing letter as a character that comes before <code>a</code>, as if there were blanks at the end. That adds one more bucket. “tea” then comes before “team”, as in a dictionary. (Numbers are filled up on the left, words on the right.)</p></details></li>
+
+<li><p>The array also contains negative numbers. How can you change counting sort to handle keys from −10 to 10?</p>
+<details><summary>Solution</summary><p>Use 21 counters, and add 10 to each key to get its index. In general, subtract the smallest key.</p></details></li>
+
+<li><p>In a bucket sort with one bucket per key, somebody uses stacks instead of queues. Is the result sorted? Is it stable? Could you still use it in radix sort?</p>
+<details><summary>Solution</summary><p>The result is sorted, but equal keys come out in reversed order, so it isn’t stable. In radix sort, this would destroy the work of the passes before.</p></details></li>
+
+<li><p>For which values of <i>n</i> is radix sort with 10 buckets on numbers with <i>k</i> digits better than <i>n</i> log₂ <i>n</i>? Ignore constant factors, and assume that <i>n</i> is large compared to 10.</p>
+<details><summary>Solution</summary><p>When <i>k</i> &lt; log₂ <i>n</i>, so <i>n</i> &gt; 2<sup>k</sup>. For 6-digit numbers, that is already the case for more than 64 elements. In reality, the constant factors move this point.</p></details></li>
+
+<li><p>Sort <i>n</i> numbers between 0 and <i>n</i>² − 1 in O(<i>n</i>).</p>
+<details><summary>Solution</summary><p>Write each number in base <i>n</i>. Then it has only two digits, <code>x % n</code> and <code>x / n</code>. Two passes with <i>n</i> buckets each take O(<i>n</i> + <i>n</i>) every time, so O(<i>n</i>) in total.</p></details></li>
+</ol>
+
+<nav class="next" aria-label="Chapters"><a href="chapter-06.html">Previous: Chapter 6, Recursive Sorting</a><a href="index.html">All chapters</a><a href="chapter-08.html">Next: Chapter 8, Trees</a></nav>
+</section>
+
+</main>
+</div>
+
+<script src="js/java.js"></script>
+<script src="js/widgets.js"></script>
+<script src="js/memory.js"></script>
+<script src="js/labs.js"></script>
+<script src="js/chapter-07.js"></script>
+</body>
+</html>

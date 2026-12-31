@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chapter 9: Binary Search Trees</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;600&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&display=swap">
+<link rel="stylesheet" href="css/book.css">
+</head>
+<body>
+<a class="skip" href="#rule">Skip to the text</a>
+<header class="opener">
+  <nav class="top" aria-label="Book"><a href="index.html">Data Structures and Algorithm Analysis</a><span>An interactive textbook</span></nav>
+  <div class="openergrid">
+    <div>
+      <p class="chapno">Chapter 9</p>
+      <h1>Binary Search Trees</h1>
+      <p class="lead">A sorted array is quick to search, but slow to change. A linked list is quick to change, but slow to search. A binary search tree takes the best of both. It is a binary search that you can add to.</p>
+    </div>
+    <div id="opener" class="curves chainart" role="img" aria-label="A tree with one node at the top. An arrow-like path goes left, then right, then left, to a filled node at the bottom."></div>
+  </div>
+</header>
+
+<div class="shell">
+<details id="menu" open>
+  <summary>In this chapter</summary>
+  <nav id="toc" aria-label="Sections of this chapter">
+    <a href="#rule"><b>9.1</b> The rule</a>
+    <a href="#search"><b>9.2</b> Searching</a>
+    <a href="#insert"><b>9.3</b> Adding</a>
+    <a href="#order"><b>9.4</b> In order</a>
+    <a href="#delete"><b>9.5</b> Removing</a>
+    <a href="#code"><b>9.6</b> The whole class</a>
+    <a href="#shape"><b>9.7</b> The problem</a>
+    <a href="#compare"><b>9.8</b> Compared</a>
+    <a href="#review"><b>9.9</b> Review and practice</a>
+  </nav>
+</details>
+
+<main>
+
+<!-- ================================================================== 9.1 -->
+<section id="rule">
+<h2><span>9.1</span> A tree with a rule</h2>
+
+<p>Think back to binary search. You look at the middle element, and it tells you whether to go left or right. Then you look at the middle of that half, and so on. The elements that you might look at form a tree: the middle one is the root, the middles of the two halves are its children.</p>
+<p>So why not store the elements as a tree in the first place? This is the <dfn>binary search tree</dfn>, or BST. It is a binary tree with one rule:</p>
+<div class="def">
+<p>For every node, <b>all</b> values in its left subtree are smaller than its own value, and <b>all</b> values in its right subtree are larger.</p>
+</div>
+<p>Pay attention to the word <i>all</i>. It isn’t enough that the left child is smaller and the right child is larger. The rule is about everything below, down to the last leaf. Can you spot a value that breaks it?</p>
+
+<figure class="lab" id="lab-spot">
+  <figcaption><b>Interactive 9.1</b> Which leaf is in the wrong place?</figcaption>
+  <p class="fallback">This interactive needs JavaScript.</p>
+</figure>
+
+<p>For now, each value is stored only once. In most programs, the values are keys, and each node also holds what belongs to its key. Then the tree is a dictionary, as in Chapter 7.</p>
+
+<div class="check" id="q-rule">
+<p>The root is 50, its left child is 30, and 30 has the right child 60. Is this a binary search tree?</p>
+<ol>
+  <li data-why="Each child fits its parent, but the rule is about all nodes below.">Yes, because 30 &lt; 50 and 60 &gt; 30</li>
+  <li data-right data-why="Everything on the left of 50 has to be smaller than 50. A search for 60 would go right and never find it.">No, because 60 is in the left subtree of 50</li>
+  <li data-why="The mistake on the left can’t be repaired by anything on the right.">That depends on the right subtree of 50</li>
+</ol></div>
+</section>
+
+<!-- ================================================================== 9.2 -->
+<section id="search">
+<h2><span>9.2</span> Finding a value</h2>
+
+<p>Start at the root and compare. If the value is there, you are done. If yours is smaller, go left, and if it is larger, go right. If there is nothing left to go to, the value isn’t in the tree.</p>
+
+<figure class="lab" id="lab-search">
+  <figcaption><b>Interactive 9.2</b> Search, step by step</figcaption>
+  <p class="fallback">This interactive needs JavaScript.</p>
+</figure>
+
+<p>With each step, you leave a whole subtree behind and never look at it. The number of steps is at most the height of the tree plus one. If the tree is nicely filled, that is about log₂ <i>n</i>, so a search takes <b>O(log <i>n</i>)</b>. In a million values, you need about 20 comparisons.</p>
+<p>Note the “if”. We will come back to it at the end of the chapter.</p>
+
+<div class="check" id="q-search">
+<p>Which of these could <i>not</i> be the sequence of nodes that a search for 35 visits?</p>
+<ol>
+  <li data-why="This works. Every node lies in the range that is still possible.">50, 20, 40, 30, 35</li>
+  <li data-right data-why="After 50, the search went left. In that subtree, all values are smaller than 50, so there can’t be a 60.">50, 20, 60, 35</li>
+  <li data-why="This works, too.">10, 90, 30, 35</li>
+</ol></div>
+</section>
+
+<!-- ================================================================== 9.3 -->
+<section id="insert">
+<h2><span>9.3</span> Adding a value</h2>
+
+<p>Where does a new value go? There is exactly one free place where it doesn’t break the rule, and the search leads you there. Search for the value as if it were in the tree. The place where the search fails is where it belongs.</p>
+
+<figure class="lab" id="lab-place">
+  <figcaption><b>Interactive 9.3</b> Find the free place</figcaption>
+  <p class="fallback">This interactive needs JavaScript.</p>
+</figure>
+
+<p>The new node always becomes a leaf. Nothing else has to move. That is the big advantage over the sorted array, where an insertion moves half of the elements on average.</p>
+<p>In code, there are two ways. The loop keeps track of the parent, because the new node has to be linked to it. The recursive version is a little more subtle, but shorter: <i>add the value to this subtree, and return its root</i>. If the subtree is empty, the new node is its root. The caller stores whatever comes back.</p>
+
+<figure class="lab" id="lab-add">
+  <figcaption><b>Interactive 9.4</b> Adding, in two versions</figcaption>
+  <p class="fallback">This interactive needs JavaScript.</p>
+</figure>
+
+<p>Study the recursive version well. The line <code>node.left = add(node.left, value)</code> looks strange, because most of the time it stores the link that was there already. But it means that a call may put a <i>different</i> node in this place. Removing nodes will use this, and so will the balanced trees in the next chapter.</p>
+
+<div class="check" id="q-insert">
+<p>You add 25 to a search tree with a million values. How many nodes have to be changed?</p>
+<ol>
+  <li data-right data-why="Only the parent of the new node gets a new link. (The recursive version writes the other links on the path again, but with the same content.)">One</li>
+  <li data-why="These are looked at, but not changed.">About 20</li>
+  <li data-why="That is true for a sorted array, but not for a tree.">All values larger than 25 have to move</li>
+</ol></div>
+</section>
+
+<!-- ================================================================== 9.4 -->
+<section id="order">
+<h2><span>9.4</span> Everything in order</h2>
+
+<p>Walk through a search tree in inorder: the left side, the node, the right side. Everything smaller comes first, then the node, and then everything larger. So the inorder of a search tree gives you <b>all values in sorted order</b>, in O(<i>n</i>).</p>
+<p>This means the tree can answer questions that a mere collection can’t. What is the smallest value? Go left until there is no left child. The largest? Go right. And what comes next after a given value? Its <dfn>successor</dfn> is the smallest value in its right subtree, if there is one. Otherwise, it is the closest ancestor in whose left subtree the value lies.</p>
+
+<figure class="lab" id="lab-neighbors">
+  <figcaption><b>Interactive 9.5</b> Neighbors in order</figcaption>
+  <p class="fallback">This interactive needs JavaScript.</p>
+</figure>
+
+
+<details class="aside"><summary>Sorting with a tree</summary>
+<p>Add <i>n</i> values to a search tree and read them in inorder: you have sorted them. This is called <i>tree sort</i>, and it takes O(<i>n</i> log <i>n</i>) if the tree doesn’t get too tall. It has a surprising relation to quick sort. The first value becomes the root, and all others are compared with it, just like a pivot. If quick sort leaves the elements on each side in their original order, both algorithms compare exactly the same pairs of values, only at different times.</p>
+</details>
+
+<div class="check" id="q-order">
+<p>Where is the second smallest value of a search tree?</p>
+<ol>
+  <li data-why="Not if the smallest value has a right subtree.">It is always the parent of the smallest one</li>
+  <li data-right data-why="If the smallest node has a right subtree, it is the smallest value in there. Otherwise it is its parent.">It is the successor of the smallest value</li>
+  <li data-why="It can be anywhere on the left edge or just beside it.">It is always a leaf</li>
+</ol></div>
+</section>
+
+<!-- ================================================================== 9.5 -->
+<section id="delete">
+<h2><span>9.5</span> Removing a value</h2>
+
+<p>Adding was easy, since the new node is always a leaf. A node that we want to remove can be anywhere, and the values below it have to stay reachable. There are three cases.</p>
+<dl class="rules">
+  <div><dt>A leaf</dt><dd>Just cut it off. The parent’s link becomes <code>null</code>.</dd></div>
+  <div><dt>One child</dt><dd>Let the child take its place. The parent links to the child directly, and the whole subtree moves up with it. The rule still holds, because the subtree was already on the correct side.</dd></div>
+  <div><dt>Two children</dt><dd>We can’t put both children in one place. So leave the node where it is, and replace its <i>value</i> with one that fits.</dd></div>
+</dl>
+<p>Which value fits between everything on the left and everything on the right? Only the direct neighbors in sorted order: the <b>largest value of the left subtree</b>, or the <b>smallest value of the right subtree</b>. Both are equally good. Whichever you take, remove it from its old place. That is easy, because it has at most one child. If it had another one, it wouldn’t be the largest or the smallest.</p>
+
+<figure class="lab" id="lab-remove">
+  <figcaption><b>Interactive 9.6</b> Remove any node</figcaption>
+  <p class="fallback">This interactive needs JavaScript.</p>
+</figure>
+
+
+<div class="check" id="q-delete">
+<p>The smallest value of a right subtree takes the place of a removed node. How many children can the node that held it have?</p>
+<ol>
+  <li data-why="It can have a right child with larger values.">None</li>
+  <li data-right data-why="A left child would hold an even smaller value, so then it would not be the smallest one.">None, or a right child</li>
+  <li data-why="If it had a left child, there would be a smaller value.">Up to two</li>
+</ol></div>
+</section>
+
+<!-- ================================================================== 9.6 -->
+<section id="code">
+<h2><span>9.6</span> The whole class</h2>
+
+<p>Now put it all together. In the class below, <code>add</code> and <code>remove</code> use recursion in the way you saw above: each call returns the root of its subtree. Call the methods, watch the links, and try to break things by changing the code.</p>
+
+<figure class="lab" id="lab-tree">
+  <figcaption><b>Interactive 9.7</b> A search tree to play with</figcaption>
+  <p class="fallback">This interactive needs JavaScript.</p>
+</figure>
+
+<p>Each operation walks down one path. So <code>contains</code>, <code>add</code> and <code>remove</code> are all O(<i>h</i>), where <i>h</i> is the height of the tree.</p>
+
+<div class="check" id="q-code">
+<p>In <code>remove</code>, the case of a missing left child returns <code>node.right</code>. Why does this also handle leaves correctly?</p>
+<ol>
+  <li data-right data-why="Two cases for the price of one.">For a leaf, <code>node.right</code> is <code>null</code>, and <code>null</code> is exactly what the parent’s link should become</li>
+  <li data-why="Nobody checks for leaves separately, and that isn’t necessary.">It doesn’t. Leaves are handled in the last line</li>
+  <li data-why="They can be removed like any other node.">Because leaves are never removed</li>
+</ol></div>
+</section>
+
+<!-- ================================================================== 9.7 -->
+<section id="shape">
+<h2><span>9.7</span> The order decides</h2>
+
+<p>Everything depends on the height. And who decides about the height? The order in which the values arrive. The first one becomes the root, and it stays there. If it happens to be a small one, nearly everything ends up on its right.</p>
+
+<figure class="lab" id="lab-shape">
+  <figcaption><b>Interactive 9.8</b> The same values in a different order</figcaption>
+  <p class="fallback">This interactive needs JavaScript.</p>
+</figure>
+
+<p>When the values arrive in sorted order, each one becomes the right child of the one before. The result is a linked list with unused left links, and searching is O(<i>n</i>). Like the bad pivots of quick sort, this isn’t an unlikely accident. Names from a phone book, dates and ID numbers often arrive in order.</p>
+<p>If the order is random, things look much better. The average depth of a node is then about 1.39 log₂ <i>n</i>, so only 39% more than in the best possible tree.</p>
+
+<figure class="lab" id="lab-heights">
+  <figcaption><b>Interactive 9.9</b> How tall do random trees get?</figcaption>
+  <p class="fallback">This interactive needs JavaScript.</p>
+</figure>
+
+<p>But we don’t want to hope for luck. In the next chapter, you will see trees that repair themselves whenever they begin to lean to one side.</p>
+
+<div class="check" id="q-shape">
+<p>You add 1 to 7 to an empty tree and want it to have the smallest possible height. Which order works?</p>
+<ol>
+  <li data-why="This gives a chain of height 6.">1, 2, 3, 4, 5, 6, 7</li>
+  <li data-right data-why="4 is the middle, then come the middles of both halves, then the rest. The height is 2.">4, 2, 6, 1, 3, 5, 7</li>
+  <li data-why="4 is a good root, but then both sides become chains.">4, 3, 2, 1, 5, 6, 7</li>
+</ol></div>
+</section>
+
+<!-- ================================================================== 9.8 -->
+<section id="compare">
+<h2><span>9.8</span> Is it worth it?</h2>
+
+<p>Remember the dictionary from Chapter 7, where we could have fast lookups or fast additions, but not both? Here is the same job again, now with the search tree as a third candidate.</p>
+
+<figure class="lab" id="lab-race">
+  <figcaption><b>Interactive 9.10</b> Adding and finding</figcaption>
+  <p class="fallback">This interactive needs JavaScript.</p>
+</figure>
+
+<div class="scroll"><table class="num roomy">
+<thead><tr><th class="name"></th><th>Linked list</th><th>Sorted array</th><th>Search tree, random order</th><th>Search tree, worst case</th></tr></thead>
+<tbody>
+<tr><td class="name">Find</td><td>O(<i>n</i>)</td><td><b>O(log <i>n</i>)</b></td><td><b>O(log <i>n</i>)</b></td><td>O(<i>n</i>)</td></tr>
+<tr><td class="name">Add</td><td>O(1), or O(<i>n</i>) with a check for duplicates</td><td>O(<i>n</i>)</td><td><b>O(log <i>n</i>)</b></td><td>O(<i>n</i>)</td></tr>
+<tr><td class="name">Remove</td><td>O(<i>n</i>)</td><td>O(<i>n</i>)</td><td><b>O(log <i>n</i>)</b></td><td>O(<i>n</i>)</td></tr>
+<tr><td class="name">All values in order</td><td>O(<i>n</i> log <i>n</i>)</td><td><b>O(<i>n</i>)</b></td><td><b>O(<i>n</i>)</b></td><td><b>O(<i>n</i>)</b></td></tr>
+</tbody></table></div>
+<p>A sorted array is still the better choice when the data hardly ever changes. It needs no links, and it always has the perfect height, so to speak. A search tree is made for data that changes all the time.</p>
+
+<div class="check" id="q-compare">
+<p>A game keeps the scores of all players. Scores change every second, and the program often shows the players in order. What fits best?</p>
+<ol>
+  <li data-why="Each change moves half of the array on average.">A sorted array</li>
+  <li data-why="Showing the scores in order would mean sorting them each time.">A linked list in no order</li>
+  <li data-right data-why="Changes are quick, and an inorder walk gives the sorted list at any time.">A search tree</li>
+</ol></div>
+</section>
+
+<!-- ================================================================== 9.9 -->
+<section id="review">
+<h2><span>9.9</span> Review and practice</h2>
+
+
+<h3>The chapter in eight sentences</h3>
+<ul class="recap">
+  <li>In a binary search tree, everything on the left of a node is smaller, and everything on the right is larger.</li>
+  <li>Searching goes down one path and leaves out one subtree at each step.</li>
+  <li>A new value goes to the place where the search for it ends, as a leaf.</li>
+  <li>Inorder gives the values in sorted order.</li>
+  <li>A node with at most one child is removed by linking its parent to that child.</li>
+  <li>A node with two children gets the value of its successor or predecessor, which is then removed instead.</li>
+  <li>All operations are O(<i>h</i>), which is about log <i>n</i> for random data.</li>
+  <li>If the values arrive in sorted order, the tree becomes a list, and everything is O(<i>n</i>).</li>
+</ul>
+
+<h3>Write it yourself</h3>
+
+<figure class="lab" id="lab-write">
+  <figcaption><b>Interactive 9.11</b> Methods for a search tree</figcaption>
+  <p class="fallback">This interactive needs JavaScript.</p>
+</figure>
+
+
+<h3>Practice problems</h3>
+
+<ol class="problems">
+<li><p>Add 7, 3, 20, 1, 5, 12, 42, 4, 9, 15 to an empty search tree in this order, and draw it. Which nodes does a search for 9 visit?</p>
+<details><summary>Solution</summary><p>The root is 7. On its left are 3 with children 1 and 5, and 4 is the left child of 5. On its right are 20 with children 12 and 42, and 12 has the children 9 and 15. The search visits 7, 20, 12, 9.</p></details></li>
+
+<li><p>Remove 20 from that tree. Draw both possible results.</p>
+<details><summary>Solution</summary><p>With the largest value of the left subtree: 15 takes the place of 20, with 12 (and its left child 9) on its left and 42 on its right. With the smallest value of the right subtree: 42 takes its place, with 12 (children 9 and 15) on its left and nothing on its right.</p></details></li>
+
+<li><p>Give two different orders of 1, 2, 3 that lead to the same tree.</p>
+<details><summary>Solution</summary><p>2, 1, 3 and 2, 3, 1. Both give the root 2 with the children 1 and 3. All other orders give chains.</p></details></li>
+
+<li><p>Is the shape of the tree the same if you remove a value and add it again?</p>
+<details><summary>Solution</summary><p>In general not. The value comes back as a leaf. Only if it was a leaf before does the tree look the same.</p></details></li>
+
+<li><p>How many comparisons does it take to build a search tree from 1, 2, 3, …, <i>n</i> in this order?</p>
+<details><summary>Solution</summary><p>0 + 1 + 2 + … + (<i>n</i> − 1) = <i>n</i>(<i>n</i> − 1)/2. It is the worst case of quick sort again.</p></details></li>
+
+<li><p>Write down the preorder of a search tree, and add the values to an empty tree in that order. What do you get?</p>
+<details><summary>Solution</summary><p>The same tree again. In preorder, each node comes before everything below it, so each one lands in its old place. This is a neat way to save a tree to a file.</p></details></li>
+
+<li><p>How can you find all values between 10 and 20 without walking through the whole tree?</p>
+<details><summary>Solution</summary><p>Use an inorder walk that skips what can’t match. If a node is smaller than 10, don’t go left. If it is larger than 20, don’t go right. This takes O(<i>h</i> + <i>m</i>), where <i>m</i> is the number of values found.</p></details></li>
+
+<li><p>Somebody checks whether a tree is a search tree by comparing each node with its two children only. Give a tree that passes the test but isn’t a search tree.</p>
+<details><summary>Solution</summary><p>50 with left child 30, and 30 with right child 60. Each child fits its parent, but 60 is on the wrong side of 50.</p></details></li>
+
+<li><p>How would you allow the same value several times?</p>
+<details><summary>Solution</summary><p>Either store a counter in each node, or decide on one side, for example “equal values go right”. The counter keeps the tree smaller and makes searching simpler.</p></details></li>
+
+<li><p>A search tree has 1,000 nodes. What is the best and the worst number of comparisons to find out that a value isn’t there?</p>
+<details><summary>Solution</summary><p>At best 1, if the root has no child on the side where the value should be. At worst 1,000, in a chain. In a tree of the smallest height, 9, it is at most 10.</p></details></li>
+</ol>
+
+<nav class="next" aria-label="Chapters"><a href="chapter-08.html">Previous: Chapter 8, Trees</a><a href="index.html">All chapters</a><a href="chapter-10.html">Next: Chapter 10, Balanced Trees</a></nav>
+</section>
+
+</main>
+</div>
+
+<script src="js/java.js"></script>
+<script src="js/widgets.js"></script>
+<script src="js/memory.js"></script>
+<script src="js/labs.js"></script>
+<script src="js/tree.js"></script>
+<script src="js/chapter-09.js"></script>
+</body>
+</html>

@@ -1,0 +1,21 @@
+{
+  "title": "Data Structures and Algorithms",
+  "chapters": [
+    { "n": 1, "title": "Algorithm Analysis", "file": "content/chapter01.md" },
+    { "n": 2, "title": "Linked Lists", "file": "content/chapter02.md" },
+    { "n": 3, "title": "Stacks and Queues", "file": "content/chapter03.md" },
+    { "n": 4, "title": "Recursion", "file": "content/chapter04.md" },
+    { "n": 5, "title": "Binary Search and Basic Sorting", "file": "content/chapter05.md" },
+    { "n": 6, "title": "Recursive Sorting", "file": "content/chapter06.md" },
+    { "n": 7, "title": "Non-Comparative Sorting", "file": "content/chapter07.md" },
+    { "n": 8, "title": "Trees", "file": "content/chapter08.md" },
+    { "n": 9, "title": "Binary Search Trees", "file": "content/chapter09.md" },
+    { "n": 10, "title": "Balanced Trees", "file": "content/chapter10.md" },
+    { "n": 11, "title": "Heaps and Priority Queues", "file": "content/chapter11.md" },
+    { "n": 12, "title": "Sets and Union-Find", "file": "content/chapter12.md" },
+    { "n": 13, "title": "Graphs", "file": "content/chapter13.md" },
+    { "n": 14, "title": "Minimum Spanning Trees", "file": "content/chapter14.md" },
+    { "n": 15, "title": "Shortest Path", "file": "content/chapter15.md" },
+    { "n": 16, "title": "Hashing", "file": "content/chapter16.md" }
+  ]
+}

@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chapter 10: Balanced Trees</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;600&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&display=swap">
+<link rel="stylesheet" href="css/book.css">
+</head>
+<body>
+<a class="skip" href="#two-three">Skip to the text</a>
+<header class="opener">
+  <nav class="top" aria-label="Book"><a href="index.html">Data Structures and Algorithm Analysis</a><span>An interactive textbook</span></nav>
+  <div class="openergrid">
+    <div>
+      <p class="chapno">Chapter 10</p>
+      <h1>Balanced Trees</h1>
+      <p class="lead">A search tree is only as good as its shape, and in the last chapter that was a matter of luck. The trees in this chapter leave nothing to luck. They rearrange themselves with a few cheap moves after each addition, and stay flat forever.</p>
+    </div>
+    <div id="opener" class="curves chainart" role="img" aria-label="On the left, a chain of five nodes hanging down to one side. On the right, the same five nodes as a flat, even tree."></div>
+  </div>
+</header>
+
+<div class="shell">
+<details id="menu" open>
+  <summary>In this chapter</summary>
+  <nav id="toc" aria-label="Sections of this chapter">
+    <a href="#two-three"><b>10.1</b> 2-3 trees</a>
+    <a href="#splitting"><b>10.2</b> Adding by splitting</a>
+    <a href="#rotations"><b>10.3</b> Rotations</a>
+    <a href="#avl"><b>10.4</b> AVL trees</a>
+    <a href="#red-black"><b>10.5</b> Red-black trees</a>
+    <a href="#rb-add"><b>10.6</b> Adding with colors</a>
+    <a href="#compare"><b>10.7</b> Which one?</a>
+    <a href="#review"><b>10.8</b> Review and practice</a>
+  </nav>
+</details>
+
+<main>
+
+<!-- ================================================================== 10.1 -->
+<section id="two-three">
+<h2><span>10.1</span> Bigger nodes</h2>
+
+<p>A search tree gets out of shape because each new value hangs a new node below an old one. What if a new value didn’t have to create a new node? What if there were some extra room in the nodes?</p>
+<p>That is the idea of the <dfn>2-3 tree</dfn>, invented by John Hopcroft in 1970. It has two kinds of nodes:</p>
+<dl class="rules">
+  <div><dt>A 2-node</dt><dd>One value and two children, just like before: smaller values on the left, larger ones on the right.</dd></div>
+  <div><dt>A 3-node</dt><dd>Two values and <i>three</i> children: smaller than both on the left, between them in the middle, and larger than both on the right.</dd></div>
+</dl>
+<p>And there is a strict rule about the shape: <b>all leaves are on the same level</b>. A 2-3 tree is always perfectly balanced.</p>
+<p>Searching works as you would expect. In a 3-node, you compare with up to two values and then choose one of three ways.</p>
+
+<figure class="lab" id="lab-search">
+  <figcaption><b>Interactive 10.1</b> Search a 2-3 tree</figcaption>
+  <p class="fallback">This interactive needs JavaScript.</p>
+</figure>
+
+<p>If all nodes are 2-nodes, the height is about log₂ <i>n</i>. With 3-nodes, it is even less. So searching always takes O(log <i>n</i>), with no exceptions. The question is only how to keep the strict rule when values are added.</p>
+
+<div class="check" id="q-two-three">
+<p>A 2-3 tree of height 2 has only 3-nodes. How many values does it hold?</p>
+<ol>
+  <li data-why="That is the number of nodes: 1 + 3 + 9.">13</li>
+  <li data-right data-why="1 + 3 + 9 = 13 nodes with two values each.">26</li>
+  <li data-why="That would be a tree with only 2-nodes.">7</li>
+</ol></div>
+</section>
+
+<!-- ================================================================== 10.2 -->
+<section id="splitting">
+<h2><span>10.2</span> It grows from the top</h2>
+
+<p>To add a value, search for its place as always. You end up in a leaf. Now don’t hang anything below it, but put the value <i>into</i> the leaf.</p>
+<dl class="rules">
+  <div><dt>The leaf was a 2-node</dt><dd>It becomes a 3-node. Done! The shape of the tree hasn’t changed at all.</dd></div>
+  <div><dt>The leaf was a 3-node</dt><dd>Now it has three values, which is one too many. This is a <i>4-node</i>, and we don’t let it stay. <b>Split it</b>: the smallest and the largest value become two separate 2-nodes, and the middle one moves up into the parent.</dd></div>
+</dl>
+<p>The parent gets one more value and one more child. If it was a 2-node, it is a 3-node now, and everything is fine. If it was a 3-node, it has become a 4-node itself, so it has to be split in the same way. This can go on all the way up to the root.</p>
+<p>And if the root is split? Then its middle value becomes a new root on top. This is the only moment at which the tree gets taller, and it grows <i>everywhere at the same time</i>. That is why all leaves always stay on the same level.</p>
+
+<figure class="lab" id="lab-add">
+  <figcaption><b>Interactive 10.2</b> Add values to a 2-3 tree</figcaption>
+  <p class="fallback">This interactive needs JavaScript.</p>
+</figure>
+
+<p>An ordinary search tree grows at the bottom, and only in one place. A 2-3 tree grows at the top. Compare the two when the values arrive in sorted order, the worst case of the last chapter.</p>
+
+<figure class="lab" id="lab-versus">
+  <figcaption><b>Interactive 10.3</b> The worst case isn’t one any more</figcaption>
+  <p class="fallback">This interactive needs JavaScript.</p>
+</figure>
+
+<p>A split only changes a few links, so it is O(1). In the worst case, there is one split on each level, so adding a value is O(log <i>n</i>).</p>
+
+<details class="aside"><summary>Big brothers: B-trees</summary>
+<p>Why stop at three children? In a <i>B-tree</i>, a node can have hundreds of them. Such trees are used by databases and file systems. Reading a block from a disk is slow, so one makes each node as large as a block. With 500 children per node, a tree of height 3 can hold billions of values, and each search reads just four blocks.</p>
+</details>
+
+<div class="check" id="q-splitting">
+<p>A 2-3 tree gets one more value. When does its height change?</p>
+<ol>
+  <li data-why="Most splits are absorbed by a parent with a free place.">Whenever a node is split</li>
+  <li data-right data-why="That needs a full node on every level along the path.">Only when the root is split</li>
+  <li data-why="A split leaf gives two leaves on the same level. The height stays the same.">Whenever a new leaf is created</li>
+</ol></div>
+</section>
+
+<!-- ================================================================== 10.3 -->
+<section id="rotations">
+<h2><span>10.3</span> A move that changes the shape, but not the order</h2>
+
+<p>2-3 trees are beautiful, but nodes that change their kind are awkward to program. Can an ordinary binary search tree also stay balanced? For that, we need a way to change the shape without breaking the order. This is the <dfn>rotation</dfn>.</p>
+<p>Take a node <i>x</i> and its left child <i>y</i>. Since <i>y</i> &lt; <i>x</i>, we could just as well have <i>y</i> on top, with <i>x</i> as its <i>right</i> child. There is only one problem: what happens to the old right subtree of <i>y</i>? Its values are larger than <i>y</i> and smaller than <i>x</i>. So there is exactly one free place that fits, the left side of <i>x</i>.</p>
+<pre class="java">
+static Node rotateRight(Node x) {
+    Node y = x.left;
+    x.left = y.right;
+    y.right = x;
+    return y;    // the new root of this subtree
+}
+</pre>
+<p>Three links change, whatever the size of the tree. So a rotation is O(1). The other direction, <code>rotateLeft</code>, is the mirror image.</p>
+<p>Try it. Clicking a node lifts it above its parent with one rotation. Look at the row below the tree while you do it.</p>
+
+<figure class="lab" id="lab-rotate">
+  <figcaption><b>Interactive 10.4</b> Turn a chain into a tree</figcaption>
+  <p class="fallback">This interactive needs JavaScript.</p>
+</figure>
+
+
+<div class="check" id="q-rotations">
+<p>What does a rotation change?</p>
+<ol>
+  <li data-why="The order always stays the same. That is the point of it.">The inorder of the tree</li>
+  <li data-right data-why="One side gets shorter and the other one gets taller. That is how you repair a tree that leans to one side.">The heights of the subtrees</li>
+  <li data-why="The nodes keep their values. Only links change.">The values in the nodes</li>
+</ol></div>
+</section>
+
+<!-- ================================================================== 10.4 -->
+<section id="avl">
+<h2><span>10.4</span> AVL trees: strict about heights</h2>
+
+<p>In 1962, two Soviet mathematicians, Georgy Adelson-Velsky and Evgenii Landis, published the first search tree that balances itself. It is named <dfn>AVL tree</dfn> after them. Its rule is about heights:</p>
+<div class="def">
+<p>In every node, the heights of the left and the right subtree differ by <b>at most 1</b>.</p>
+</div>
+<p>An empty subtree has the height −1. To check the rule quickly, every node stores its own height. After an addition, only the nodes on the path back to the root can have a new height. So we walk back up, and look for the first node that breaks the rule.</p>
+
+<figure class="lab" id="lab-unbalanced">
+  <figcaption><b>Interactive 10.5</b> Find the node that is out of balance</figcaption>
+  <p class="fallback">This interactive needs JavaScript.</p>
+</figure>
+
+<p>Then we repair it. Call the node <i>x</i>, and suppose its left side is too tall. (The right side works in the same way, mirrored.) There are two cases, depending on where the new value went:</p>
+<dl class="rules twos">
+  <div><dt>Left-left</dt><dd>The left child is too tall on <i>its</i> left side. One rotation to the right is enough. The tall subtree moves up by one level, and the short side moves down by one.</dd></div>
+  <div><dt>Left-right</dt><dd>The left child is too tall on its <i>right</i> side. One rotation won’t help, because the tall part in the middle would just change sides. So first rotate the child to the left. Now it is the left-left case, and a rotation to the right finishes the job.</dd></div>
+</dl>
+
+<figure class="lab" id="lab-avladd">
+  <figcaption><b>Interactive 10.6</b> Add to an AVL tree, step by step</figcaption>
+  <p class="fallback">This interactive needs JavaScript.</p>
+</figure>
+
+<p>After an addition, one repair is enough, since the subtree has the same height again as before. So adding takes O(log <i>n</i>) for the way down and back, plus one or two rotations.</p>
+
+<figure class="lab" id="lab-avl">
+  <figcaption><b>Interactive 10.7</b> The AVL tree as a class</figcaption>
+  <p class="fallback">This interactive needs JavaScript.</p>
+</figure>
+
+<p>How tall can an AVL tree get? At most about 1.44 log₂ <i>n</i>. With a million values, the height is never more than 28, and usually it is about 19 or 20.</p>
+
+<div class="check" id="q-avl">
+<p>A node has a left subtree of height 3 and a right subtree of height 1. The left child’s subtrees have the heights 1 (left) and 2 (right). What is to be done?</p>
+<ol>
+  <li data-why="The tall part is on the right side of the left child. It would end up on the other side, and be as tall as before.">One rotation to the right</li>
+  <li data-right data-why="This is the left-right case.">First rotate the left child to the left, then the node to the right</li>
+  <li data-why="3 and 1 differ by 2, so the rule is broken.">Nothing</li>
+</ol></div>
+</section>
+
+<!-- ================================================================== 10.5 -->
+<section id="red-black">
+<h2><span>10.5</span> 2-3 trees in disguise</h2>
+
+<p>There is another way to get a balanced binary tree: take a 2-3 tree, and store it with ordinary nodes only. A 2-node is an ordinary node already. A 3-node with two values becomes <i>two</i> nodes, one below the other. We only have to remember that they belong together.</p>
+<p>For this, each node gets a color. A <b>red</b> node belongs together with its parent. A <b>black</b> node stands for itself. That is a <dfn>red-black tree</dfn>. Rudolf Bayer invented it in 1972, and the colors have no deeper meaning.</p>
+
+<figure class="lab" id="lab-same">
+  <figcaption><b>Interactive 10.8</b> One tree, two pictures</figcaption>
+  <p class="fallback">This interactive needs JavaScript.</p>
+</figure>
+
+<p>The rules of red-black trees look strange if you read them somewhere on their own. As a disguised 2-3 tree, they make sense at once:</p>
+<dl class="rules">
+  <div><dt>No two red nodes in one group</dt><dd>A red node has no red child, and a black node has at most one. Otherwise three values would belong together, and that would be a 4-node.</dd></div>
+  <div><dt>Every path from the root down to an empty place has the same number of black nodes</dt><dd>Because all leaves of the 2-3 tree are on the same level. This number is called the <dfn>black height</dfn>.</dd></div>
+  <div><dt>The root is black</dt><dd>It has no parent to which it could belong.</dd></div>
+</dl>
+<p>The longest path alternates between black and red, and the shortest one is all black. So no path is more than twice as long as another, and the height is at most 2 log₂(<i>n</i> + 1).</p>
+<p>(Some books and libraries allow a black node with two red children. This is a 4-node that is split a little later. Everything else stays the same.)</p>
+
+<div class="check" id="q-red-black">
+<p>A red-black tree has a black root with a red left child. Which 2-3 tree is this?</p>
+<ol>
+  <li data-why="There is no such thing. In a 2-3 tree, a node has no children at all, or as many as it needs.">A 2-node with one child</li>
+  <li data-right data-why="The red node belongs to its parent, so both values are in one node.">A single 3-node</li>
+  <li data-why="Then the child would be black.">Two 2-nodes on two levels</li>
+</ol></div>
+</section>
+
+<!-- ================================================================== 10.6 -->
+<section id="rb-add">
+<h2><span>10.6</span> Adding to a red-black tree</h2>
+
+<p>Adding works exactly as in the 2-3 tree, translated into colors. The new value joins a leaf, so <b>a new node is always red</b>. Then there may be something to repair on the way up. To keep the number of cases small, we also agree that a single red child is always the <i>left</i> one. This is called a <i>left-leaning</i> red-black tree. Three moves are enough:</p>
+<dl class="rules">
+  <div><dt>The right child is red, but the left one isn’t</dt><dd>Rotate to the left, and swap the colors of the two nodes. Now the red one is on the left.</dd></div>
+  <div><dt>The left child is red, and its left child, too</dt><dd>That is a 4-node, but in a crooked shape. Rotate to the right, so that the middle value is on top.</dd></div>
+  <div><dt>Both children are red</dt><dd>This is a 4-node in the proper shape, so split it. That is wonderfully easy: just <b>flip the colors</b>. The children become black, so they stand for themselves now. The node becomes red, so it joins its parent. That is the middle value moving up.</dd></div>
+</dl>
+<p>If the root turns red in the end, paint it black. Watch both trees while you add values. They are the same tree at every moment.</p>
+
+<figure class="lab" id="lab-redblack">
+  <figcaption><b>Interactive 10.9</b> Add values and watch both trees</figcaption>
+  <p class="fallback">This interactive needs JavaScript.</p>
+</figure>
+
+<p>And here is the code. Without the disguise, a 2-3 tree would take a page or two. With it, <code>add</code> is an ordinary recursive <code>add</code>, followed by three lines.</p>
+
+<figure class="lab" id="lab-rbcode">
+  <figcaption><b>Interactive 10.10</b> The red-black tree as a class</figcaption>
+  <p class="fallback">This interactive needs JavaScript.</p>
+</figure>
+
+
+<details class="aside"><summary>What about removing?</summary>
+<p>Removing from balanced trees follows the same ideas. First remove the value as in Chapter 9, then walk back up and repair. In an AVL tree, that can take a rotation on each level. In a red-black tree, there are quite a few cases to consider, and most programmers look them up. The time is O(log <i>n</i>) in both.</p>
+</details>
+
+<div class="check" id="q-rb-add">
+<p>Why is a new node red and not black?</p>
+<ol>
+  <li data-why="Rotations work with any color.">Red nodes are easier to rotate</li>
+  <li data-right data-why="A red node joins its parent, just as a new value joins a leaf of the 2-3 tree. The black height stays the same everywhere.">A black one would make its path longer than all others</li>
+  <li data-why="Not always. Often nothing has to be repaired at all, exactly because the new node is red.">It doesn’t matter, because the colors get flipped anyway</li>
+</ol></div>
+</section>
+
+<!-- ================================================================== 10.7 -->
+<section id="compare">
+<h2><span>10.7</span> Strict or relaxed?</h2>
+
+<p>AVL trees are stricter, so they are a bit flatter, and searching is a bit faster. For this they need more repairs. Red-black trees accept a bit more height, and have less to do when values are added or removed. How big is the difference? Let the page build them.</p>
+
+<figure class="lab" id="lab-race">
+  <figcaption><b>Interactive 10.11</b> Heights and rotations</figcaption>
+  <p class="fallback">This interactive needs JavaScript.</p>
+</figure>
+
+<div class="scroll"><table class="num roomy">
+<thead><tr><th class="name"></th><th>Plain search tree</th><th>AVL tree</th><th>Red-black tree</th><th>2-3 tree</th></tr></thead>
+<tbody>
+<tr><td class="name">Largest height</td><td><i>n</i> − 1</td><td>1.44 log₂ <i>n</i></td><td>2 log₂ <i>n</i></td><td><b>log₂ <i>n</i></b></td></tr>
+<tr><td class="name">Find, add, remove (worst case)</td><td>O(<i>n</i>)</td><td><b>O(log <i>n</i>)</b></td><td><b>O(log <i>n</i>)</b></td><td><b>O(log <i>n</i>)</b></td></tr>
+<tr><td class="name">Extra memory in a node</td><td>none</td><td>height</td><td>1 bit</td><td>room for a value and a link</td></tr>
+</tbody></table></div>
+<p>In practice, red-black trees are used most. Java’s <code>TreeMap</code> and <code>TreeSet</code> are red-black trees, and so are the ordered maps of most C++ libraries. You will hardly ever have to write one yourself. But now you know why <code>TreeMap</code> can promise O(log <i>n</i>), whatever you put into it.</p>
+
+<div class="check" id="q-compare">
+<p>A dictionary is filled once and then searched billions of times. Which of the two trees would you take?</p>
+<ol>
+  <li data-right data-why="It is flatter, so each search is a little shorter. The extra work for adding hardly counts here. (A sorted array would do, too.)">An AVL tree</li>
+  <li data-why="Its advantage is the cheaper change, and there are no changes here.">A red-black tree</li>
+  <li data-why="Then everything depends on the order in which the values were added.">A plain search tree</li>
+</ol></div>
+</section>
+
+<!-- ================================================================== 10.8 -->
+<section id="review">
+<h2><span>10.8</span> Review and practice</h2>
+
+
+<h3>The chapter in eight sentences</h3>
+<ul class="recap">
+  <li>A 2-3 tree has nodes with one or two values, and all its leaves are on the same level.</li>
+  <li>A full node is split, and its middle value moves up into the parent.</li>
+  <li>The tree only gets taller when the root is split, so it stays balanced.</li>
+  <li>A rotation swaps the roles of a parent and its child in O(1), without changing the order.</li>
+  <li>In an AVL tree, the two sides of each node differ in height by at most 1.</li>
+  <li>It is repaired by one rotation in the left-left case, and by two in the left-right case.</li>
+  <li>A red-black tree is a 2-3 tree with ordinary nodes, in which a red node belongs to its parent.</li>
+  <li>All of them find and add values in O(log <i>n</i>), whatever the order.</li>
+</ul>
+
+<h3>Write it yourself</h3>
+
+<figure class="lab" id="lab-write">
+  <figcaption><b>Interactive 10.12</b> Rotations and checks</figcaption>
+  <p class="fallback">This interactive needs JavaScript.</p>
+</figure>
+
+
+<h3>Practice problems</h3>
+
+<ol class="problems">
+<li><p>Add 1, 2, 3, 4, 5, 6, 7 to an empty 2-3 tree. Draw it after each step. When does its height change?</p>
+<details><summary>Solution</summary></details></li>
+
+<li><p>Then 1|2. Adding 3 splits the root: 2 with 1 and 3. Then 3|4 on the right. Adding 5 splits it: root 2|4 with 1, 3, 5. Then 5|6. Adding 7 splits 5|6|7, which makes the root 2|4|6, and that is split as well: 4 with 2 and 6 below it, and the leaves 1, 3, 5, 7. The height changes with 3 and with 7. 1. An AVL tree has the root 36 with the children 30 and 40. Below 30 are 16 and 33, below 16 are 10 and 18, and below 40 are 38 and 72. Add 9. Which node is out of balance, and what is the repair?</p>
+<details><summary>Solution</summary><p>9 goes to the left of 10. On the way back, 10 has height 1 and 16 has height 2, and both are fine. 30 now has a left side of height 2 and a right side of height 0. It is the left-left case, so rotate 30 to the right: 16 moves up, with 10 on its left and 30 on its right, and 30 gets 18 as its left child. 36 is fine again.</p></details></li>
+
+<li><p>Add 50, 40, 30, 20, 10 to an empty AVL tree. Which rotations happen?</p>
+<details><summary>Solution</summary><p>Adding 30 puts 50 out of balance (left-left): rotate right, and 40 is the root with 30 and 50. Adding 20 is fine. Adding 10 puts 30 out of balance (left-left): rotate right, and 20 has the children 10 and 30.</p></details></li>
+
+<li><p>Add 50, 20, 30 to an empty AVL tree. What happens?</p>
+<details><summary>Solution</summary><p>50 is out of balance, and it is the left-right case. First rotate 20 to the left, so that 30 is above 20. Then rotate 50 to the right. 30 is the root with the children 20 and 50.</p></details></li>
+
+<li><p>What is the smallest number of nodes in an AVL tree of height 0, 1, 2, 3 and 4? Do you see a pattern?</p>
+<details><summary>Solution</summary><p>1, 2, 4, 7, 12. One root, plus the smallest trees of the two heights below: <i>N</i>(<i>h</i>) = 1 + <i>N</i>(<i>h</i> − 1) + <i>N</i>(<i>h</i> − 2). It is closely related to the Fibonacci numbers, and that is where the factor 1.44 comes from.</p></details></li>
+
+<li><p>Draw the left-leaning red-black tree for the 2-3 tree with the root 10|20 and the leaves 5, 15 and 25|30.</p>
+<details><summary>Solution</summary><p>20 is the black root, with the red left child 10. Below 10 are the black nodes 5 and 15. The right child of 20 is the black node 30, with the red left child 25.</p></details></li>
+
+<li><p>A red-black tree has the black height 3, counted from the root to an empty place, with the root included. What is the smallest and the largest number of nodes?</p>
+<details><summary>Solution</summary><p>Think of the 2-3 tree behind it. It has three levels. With 2-nodes only, there are 1 + 2 + 4 = 7 values. With 3-nodes only, there are 1 + 3 + 9 = 13 nodes with two values each, so 26. Each value is a node of the red-black tree.</p></details></li>
+
+<li><p>Why can’t the longest path in a red-black tree be more than twice as long as the shortest?</p>
+<details><summary>Solution</summary><p>Both have the same number of black nodes, <i>b</i>. The shortest has at least these <i>b</i> nodes. On the longest, there is at most one red node after each black one, so at most 2<i>b</i> nodes.</p></details></li>
+
+<li><p>After adding a value to an AVL tree, one repair is enough. Why?</p>
+<details><summary>Solution</summary><p>Before, the subtree had some height <i>h</i>. The new value made it <i>h</i> + 1, and that broke the rule. After the rotation it has the height <i>h</i> again, so nothing changes for the nodes above.</p></details></li>
+
+<li><p>You have a sorted array and want a balanced search tree with its values. Do you need rotations?</p>
+<details><summary>Solution</summary><p>No. Take the middle element as the root, and build the left and the right side recursively from the two halves. This takes O(<i>n</i>), and the tree has the smallest possible height.</p></details></li>
+</ol>
+
+<nav class="next" aria-label="Chapters"><a href="chapter-09.html">Previous: Chapter 9, Binary Search Trees</a><a href="index.html">All chapters</a><a href="chapter-11.html">Next: Chapter 11, Heaps &amp; Priority Queues</a></nav>
+</section>
+
+</main>
+</div>
+
+<script src="js/java.js"></script>
+<script src="js/widgets.js"></script>
+<script src="js/memory.js"></script>
+<script src="js/labs.js"></script>
+<script src="js/tree.js"></script>
+<script src="js/chapter-10.js"></script>
+</body>
+</html>
